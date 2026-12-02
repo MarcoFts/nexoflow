@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Fase 2: Identidad y Organizaciones
+
+### Añadido
+- Módulo `apps/identity/`: modelo `User` por correo, registro con verificación de correo, login con protección contra fuerza bruta, sesiones `UserSession` con expiración absoluta de 30 días, JWT de acceso (15 min) + cookie `HttpOnly` refresh rotativa (7 días) con detección de replay, protección CSRF explícita y recuperación de contraseña.
+- Módulo `apps/organizations/`: modelos `Organization` y `Membership`, RBAC de 6 roles (`Platform Admin`, `Owner`, `Admin`, `Developer`, `Operator`, `Viewer`), protección del último `Owner` y validación backend anti-IDOR.
+- Módulo `apps/audit/` y `apps/core/rls.py`: modelo `AuditLog` con sanitización automática de secretos y políticas PostgreSQL Row-Level Security (`FORCE ROW LEVEL SECURITY`) activadas en migración `audit.0003_enable_rls`.
+- Pruebas automatizadas de identidad, RBAC, aislamiento multiempresa y RLS real en PostgreSQL.
+- Documentación de API en [auth-and-organizations.md](docs/api/auth-and-organizations.md).
+
 ## [No publicado] — Fase 1: Fundamentos e Infraestructura
 
 ### Añadido
