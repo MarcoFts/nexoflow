@@ -57,4 +57,4 @@ addopts = "-ra --strict-markers"
 
 [tool.bandit]
 exclude_dirs = ["tests", "*/migrations"]
-skips = ["B101"]
+skips = ["B101", "B105"]

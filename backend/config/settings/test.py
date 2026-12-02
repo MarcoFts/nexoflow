@@ -17,6 +17,16 @@ PASSWORD_HASHERS = [
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+# Caché en memoria local para que el throttling de pruebas sea determinista sin depender de Redis
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "nexoflow-test-cache",
+    }
+}
+
 # Permitir ejecutar pruebas en PostgreSQL dentro de Docker/CI
 DATABASES = {
     "default": {
