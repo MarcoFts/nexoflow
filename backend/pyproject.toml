@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=75.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexoflow-backend"
+version = "0.1.0"
+description = "Backend modular de NexoFlow — Plataforma SaaS de automatización inteligente."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "Django==5.2.20",
+  "djangorestframework==3.18.3",
+  "drf-spectacular==0.30.0",
+  "djangorestframework-simplejwt==5.5.1",
+  "django-cors-headers==4.9.0",
+  "django-filter==26.2",
+  "celery==5.7.0",
+  "redis==8.2.0",
+  "psycopg[binary]==3.3.9",
+  "pydantic==2.14.4",
+  "cryptography==51.0.0",
+  "gunicorn==27.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==9.2.0",
+  "pytest-django==4.14.0",
+  "pytest-cov==7.1.0",
+  "factory-boy==3.3.3",
+  "ruff==0.17.6",
+  "bandit==1.9.4",
+  "pip-audit==2.10.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["apps*", "config*"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = ["*/migrations/*", ".venv", "__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "DJ", "SIM"]
+ignore = ["S101"] # Permitido assert en pruebas y validaciones internas controladas
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106"]
+"config/settings/test.py" = ["S105"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py", "*_test.py"]
+addopts = "-ra --strict-markers"
+
+[tool.bandit]
+exclude_dirs = ["tests", "*/migrations"]
+skips = ["B101"]
