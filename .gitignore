@@ -232,3 +232,5 @@ test-results/
 !.env.example
 .DS_Store
 Thumbs.db
+!frontend/dashboard/src/lib/
+!frontend/dashboard/src/lib/**
