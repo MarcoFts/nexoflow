@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.identity",
     "apps.organizations",
     "apps.audit",
+    "apps.analytics",
 ]
 
 AUTH_USER_MODEL = "identity.User"
