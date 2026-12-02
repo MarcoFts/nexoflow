@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- NexoFlow: Frontend, Playwright, Entornos y Sistema Operativo ---
+node_modules/
+frontend/dashboard/dist/
+frontend/dashboard/.vite/
+playwright-report/
+test-results/
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
