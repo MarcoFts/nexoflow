@@ -29,7 +29,12 @@ INSTALLED_APPS = [
     "django_filters",
     # Módulos propios de NexoFlow
     "apps.core",
+    "apps.identity",
+    "apps.organizations",
+    "apps.audit",
 ]
+
+AUTH_USER_MODEL = "identity.User"
 
 MIDDLEWARE = [
     "apps.core.middleware.CorrelationIdMiddleware",
@@ -123,6 +128,9 @@ CELERY_TIMEZONE = "UTC"
 # Configuración de Django REST Framework y OpenAPI
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.identity.authentication.SessionJWTAuthentication",
+    ],
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
@@ -135,6 +143,11 @@ REST_FRAMEWORK = {
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
     ],
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_login": "10/min",
+        "auth_register": "5/min",
+        "auth_password_reset": "5/min",  # nosec B105
+    },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 25,
 }
