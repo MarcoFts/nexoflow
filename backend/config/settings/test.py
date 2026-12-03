@@ -19,6 +19,13 @@ CELERY_TASK_EAGER_PROPAGATES = True
 
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
+# Claves de cifrado deterministas para entornos de prueba/CI sin .env
+os.environ.setdefault("NEXOFLOW_ACTIVE_KEY_ID", "v1")
+os.environ.setdefault(
+    "NEXOFLOW_ENCRYPTION_KEYS_JSON",
+    '{"v1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}',
+)
+
 # Caché en memoria local para que el throttling de pruebas sea determinista sin depender de Redis
 CACHES = {
     "default": {

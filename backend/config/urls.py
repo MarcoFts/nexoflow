@@ -5,6 +5,7 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.analytics.views import OrganizationDashboardView
+from apps.integrations.views import WebhookIngestPublicView
 
 urlpatterns = [
     path("api/v1/", include("apps.core.urls")),
@@ -21,6 +22,15 @@ urlpatterns = [
     path(
         "api/v1/organizations/<uuid:org_id>/executions/",
         include("apps.execution.urls"),
+    ),
+    path(
+        "api/v1/organizations/<uuid:org_id>/integrations/",
+        include("apps.integrations.urls"),
+    ),
+    path(
+        "api/v1/webhooks/organizations/<uuid:org_id>/ingest/<str:public_token>/",
+        WebhookIngestPublicView.as_view(),
+        name="webhook-ingest",
     ),
     path("api/v1/organizations/", include("apps.organizations.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="api-schema"),
