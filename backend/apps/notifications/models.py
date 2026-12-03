@@ -41,6 +41,11 @@ class ApprovalRequest(OrganizationScopedModel):
     workflow_name = models.CharField(max_length=150)
     node_id = models.CharField(max_length=120)
     required_role = models.CharField(max_length=24, default="operator")
+    required_approvals = models.PositiveSmallIntegerField(default=1)
+    decisions_json = models.JSONField(default=list, blank=True)
+    escalation_role = models.CharField(max_length=24, blank=True, default="")
+    escalate_after_hours = models.PositiveSmallIntegerField(null=True, blank=True)
+    escalated_at = models.DateTimeField(null=True, blank=True)
     instructions = models.TextField(blank=True, default="")
     status = models.CharField(
         max_length=24,
@@ -112,3 +117,33 @@ class Notification(OrganizationScopedModel):
 
     def __str__(self) -> str:
         return f"[{self.category}] {self.title}"
+
+
+class SignedApprovalToken(OrganizationScopedModel):
+    """Token HMAC de un solo uso para aprobar o rechazar sin abrir sesión previa."""
+
+    approval = models.ForeignKey(
+        ApprovalRequest,
+        on_delete=models.CASCADE,
+        related_name="signed_tokens",
+    )
+    intended_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="signed_approval_tokens",
+    )
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["organization", "approval", "used_at"],
+                name="idx_signed_app_org_app_used",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"SignedToken({self.approval_id}, used={self.used_at is not None})"

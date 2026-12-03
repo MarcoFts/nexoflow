@@ -5,6 +5,7 @@ from django.urls import path
 from apps.notifications.views import (
     ApprovalDecideView,
     ApprovalListView,
+    ApprovalSignedLinkCreateView,
     NotificationListView,
     NotificationReadView,
 )
@@ -21,5 +22,10 @@ urlpatterns = [
         "approvals/<uuid:approval_id>/decide/",
         ApprovalDecideView.as_view(),
         name="approval-decide",
+    ),
+    path(
+        "approvals/<uuid:approval_id>/signed-link/",
+        ApprovalSignedLinkCreateView.as_view(),
+        name="approval-signed-link",
     ),
 ]

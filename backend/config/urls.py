@@ -9,6 +9,7 @@ from apps.analytics.views import (
     OrganizationDashboardView,
 )
 from apps.integrations.views import WebhookIngestPublicView
+from apps.notifications.views import SignedApprovalPublicView
 
 urlpatterns = [
     path("api/v1/", include("apps.core.urls")),
@@ -55,6 +56,11 @@ urlpatterns = [
         "api/v1/webhooks/organizations/<uuid:org_id>/ingest/<str:public_token>/",
         WebhookIngestPublicView.as_view(),
         name="webhook-ingest",
+    ),
+    path(
+        "api/v1/approvals/organizations/<uuid:org_id>/signed/",
+        SignedApprovalPublicView.as_view(),
+        name="approval-signed-public",
     ),
     path("api/v1/organizations/", include("apps.organizations.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="api-schema"),
