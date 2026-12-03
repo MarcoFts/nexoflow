@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.intelligence",
     "apps.data_engine",
     "apps.notifications",
+    "apps.billing",
 ]
 
 AUTH_USER_MODEL = "identity.User"

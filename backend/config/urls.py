@@ -4,7 +4,10 @@ from django.conf import settings
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from apps.analytics.views import OrganizationDashboardView
+from apps.analytics.views import (
+    OrganizationAnalyticsReportView,
+    OrganizationDashboardView,
+)
 from apps.integrations.views import WebhookIngestPublicView
 
 urlpatterns = [
@@ -14,6 +17,11 @@ urlpatterns = [
         "api/v1/organizations/<uuid:org_id>/dashboard/",
         OrganizationDashboardView.as_view(),
         name="organization-dashboard",
+    ),
+    path(
+        "api/v1/organizations/<uuid:org_id>/analytics/report/",
+        OrganizationAnalyticsReportView.as_view(),
+        name="organization-analytics-report",
     ),
     path(
         "api/v1/organizations/<uuid:org_id>/workflows/",
@@ -38,6 +46,10 @@ urlpatterns = [
     path(
         "api/v1/organizations/<uuid:org_id>/notifications/",
         include("apps.notifications.urls"),
+    ),
+    path(
+        "api/v1/organizations/<uuid:org_id>/billing/",
+        include("apps.billing.urls"),
     ),
     path(
         "api/v1/webhooks/organizations/<uuid:org_id>/ingest/<str:public_token>/",
