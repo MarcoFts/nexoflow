@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Fase 9: Analytics Avanzado y Billing SaaS
+
+### Añadido
+- Backend `apps/billing/`: modelos `Subscription` y `UsageRecord` con PostgreSQL RLS (`0002_enable_rls`), catálogo de planes (`Starter`, `Growth`, `Enterprise`), cambio de plan auditado, instantáneas de consumo mensual y conexión de cuotas reales al Dashboard.
+- Backend `apps/analytics/`: endpoint `GET /api/v1/organizations/<uuid:org_id>/analytics/report/` con serie diaria, rendimiento por tipo de nodo, Top Workflows y consumo IA/Data Engine.
+- Frontend `AnalyticsPage` (`/analytics`) y `BillingPage` (`/billing`) conectadas en `App.tsx`.
+- Pruebas (`test_analytics_and_billing.py`, `AnalyticsAndBillingPages.test.tsx`) y documentación en [analytics-and-billing.md](docs/api/analytics-and-billing.md).
+
 ## [No publicado] — Fase 8: Data Engine y Aprobaciones Humanas
 
 ### Añadido
