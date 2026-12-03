@@ -8,6 +8,11 @@ from apps.audit.services import record_audit_event
 from apps.core.logging import redact_value
 from apps.core.tenancy import tenant_transaction
 from apps.execution.models import ExecutionStatus, NodeExecution, WorkflowExecution
+from apps.integrations.connectors import (
+    execute_http_request_node,
+    execute_send_email_node,
+    execute_webhook_node,
+)
 from apps.workflows.node_schemas import NodeType
 from apps.workflows.validator import validate_workflow_definition
 
@@ -90,6 +95,8 @@ def apply_transform_data(config: dict[str, Any], context: dict[str, Any]) -> dic
 def _execute_single_node(
     node: dict[str, Any],
     context: dict[str, Any],
+    *,
+    organization_id: str,
 ) -> tuple[dict[str, Any], str | None]:
     """Ejecuta un nodo individual y retorna (output_json, rama_condicional_opcional)."""
     node_type = NodeType(str(node["type"]))
@@ -109,6 +116,36 @@ def _execute_single_node(
         branch = "true" if matched else "false"
         return {"matched": matched, "branch": branch}, branch
 
+    if node_type == NodeType.HTTP_REQUEST:
+        return (
+            execute_http_request_node(
+                organization_id=organization_id,
+                config=config,
+                context=context,
+            ),
+            None,
+        )
+
+    if node_type == NodeType.WEBHOOK:
+        return (
+            execute_webhook_node(
+                organization_id=organization_id,
+                config=config,
+                context=context,
+            ),
+            None,
+        )
+
+    if node_type == NodeType.SEND_EMAIL:
+        return (
+            execute_send_email_node(
+                organization_id=organization_id,
+                config=config,
+                context=context,
+            ),
+            None,
+        )
+
     if node_type == NodeType.DELAY:
         # En el motor base se registra la espera controlada sin bloquear el hilo de pruebas
         return {
@@ -119,9 +156,9 @@ def _execute_single_node(
     if node_type == NodeType.END:
         return {"final_status": config.get("final_status", "completed")}, None
 
-    # Conectores externos (http, webhook, ia, email) se completan en Fases 6-8
+    # Nodo AI Processing se implementa en Fase 7
     return {
-        "simulated_phase5": True,
+        "simulated_phase6": True,
         "node_type": node_type.value,
         "config_keys": sorted(config),
     }, None
@@ -188,6 +225,8 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
 
         final_status = ExecutionStatus.COMPLETED
         last_output: dict[str, Any] = {}
+        current_node_exec: NodeExecution | None = None
+        current_node_start = None
 
         try:
             for node_id in validation["topological_order"]:
@@ -227,6 +266,8 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                     continue
 
                 node_start = timezone.now()
+                current_node_exec = node_exec
+                current_node_start = node_start
                 node_exec.status = ExecutionStatus.RUNNING
                 node_exec.attempt_count += 1
                 node_exec.input_json = redact_value(
@@ -266,7 +307,11 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                     )
                     return execution
 
-                raw_output, branch = _execute_single_node(node, context)
+                raw_output, branch = _execute_single_node(
+                    node,
+                    context,
+                    organization_id=str(organization_id),
+                )
                 safe_output = redact_value(raw_output)
 
                 node_end = timezone.now()
@@ -283,6 +328,7 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                         "updated_at",
                     ]
                 )
+                current_node_exec = None
 
                 context["nodes"][node_id] = safe_output
                 if "transformed" in safe_output and isinstance(safe_output["transformed"], dict):
@@ -325,6 +371,23 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
         except Exception as exc:
             finished_at = timezone.now()
             safe_err = str(redact_value(str(exc)))
+            if current_node_exec is not None:
+                current_node_exec.status = ExecutionStatus.FAILED
+                current_node_exec.error_message = safe_err
+                current_node_exec.finished_at = finished_at
+                if current_node_start is not None:
+                    current_node_exec.duration_ms = max(
+                        0, int((finished_at - current_node_start).total_seconds() * 1000)
+                    )
+                current_node_exec.save(
+                    update_fields=[
+                        "status",
+                        "error_message",
+                        "finished_at",
+                        "duration_ms",
+                        "updated_at",
+                    ]
+                )
             execution.status = ExecutionStatus.FAILED
             execution.error_message = safe_err
             execution.context_json = redact_value(context)
