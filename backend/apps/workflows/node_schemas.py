@@ -40,6 +40,9 @@ class HttpRequestConfig(StrictNodeConfig):
     method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "GET"
     url: str = Field(default="https://api.example.com/resource", min_length=1)
     timeout_seconds: int = Field(default=15, ge=1, le=120)
+    integration_id: str | None = None
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: dict[str, Any] | None = None
 
 
 class WebhookConfig(StrictNodeConfig):
@@ -47,6 +50,7 @@ class WebhookConfig(StrictNodeConfig):
 
     target_url: str = Field(default="https://hooks.example.com/event", min_length=1)
     include_signature: bool = True
+    integration_id: str | None = None
 
 
 class ConditionConfig(StrictNodeConfig):
@@ -85,6 +89,7 @@ class SendEmailConfig(StrictNodeConfig):
     to_template: str = Field(default="{{trigger.requester_email}}", min_length=1)
     subject_template: str = Field(default="Notificación NexoFlow", min_length=1)
     body_template: str = Field(default="Proceso completado.", min_length=1)
+    integration_id: str | None = None
 
 
 class ApprovalConfig(StrictNodeConfig):
