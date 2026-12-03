@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Plug, Play, Plus, RefreshCw, ShieldCheck, Trash2, Webhook } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
@@ -318,7 +318,7 @@ export function IntegrationsPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="integration-type-select"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-zinc-300"
               >
                 Tipo de conector
               </label>
@@ -326,7 +326,7 @@ export function IntegrationsPage() {
                 id="integration-type-select"
                 value={integrationType}
                 onChange={(e) => setIntegrationType(e.target.value as IntegrationType)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
               >
                 <option value="rest_api">REST API (HTTPS)</option>
                 <option value="webhook_outbound">Webhook saliente (HMAC)</option>
@@ -391,8 +391,8 @@ export function IntegrationsPage() {
               onClick={() => setTypeFilter(opt.value)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                 typeFilter === opt.value
-                  ? "border-indigo-500/50 bg-indigo-500/15 text-indigo-200"
-                  : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                  ? "border-orange-500/50 bg-orange-500/15 text-orange-200"
+                  : "border-white/[0.08] bg-[#121215] text-zinc-400 hover:border-white/15 hover:text-zinc-200"
               }`}
             >
               {opt.label}
@@ -433,7 +433,7 @@ export function IntegrationsPage() {
                     <StatusBadge status={mapIntegrationStatus(integ.status)} label={integ.status} />
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-3 text-xs text-slate-300">
+                <CardContent className="space-y-3 text-xs text-zinc-300">
                   <p>
                     Secretos almacenados:{" "}
                     {integ.secret_keys.length > 0 ? integ.secret_keys.join(", ") : "ninguno"}
@@ -480,7 +480,7 @@ export function IntegrationsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Webhook className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+            <Webhook className="h-4 w-4 text-orange-400" aria-hidden="true" />
             Webhooks entrantes (HMAC-SHA256)
           </CardTitle>
           <CardDescription>
@@ -499,7 +499,7 @@ export function IntegrationsPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="webhook-workflow-select"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-zinc-300"
               >
                 Workflow destino
               </label>
@@ -507,7 +507,7 @@ export function IntegrationsPage() {
                 id="webhook-workflow-select"
                 value={effectiveWorkflowId}
                 onChange={(e) => setSelectedWorkflowId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
               >
                 {workflows.length === 0 ? (
                   <option value="">Sin workflows disponibles</option>
@@ -533,11 +533,11 @@ export function IntegrationsPage() {
           </form>
 
           {webhooks.length === 0 ? (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-zinc-400">
               No hay endpoints webhook entrantes registrados todavía.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-800/80 rounded-lg border border-slate-800">
+            <ul className="divide-y divide-slate-800/80 rounded-lg border border-white/[0.08]">
               {webhooks.map((wh) => (
                 <li
                   key={wh.id}
@@ -545,9 +545,9 @@ export function IntegrationsPage() {
                 >
                   <div className="space-y-1">
                     <p className="font-semibold text-white">
-                      {wh.name} → <span className="text-indigo-300">{wh.workflow_name}</span>
+                      {wh.name} → <span className="text-orange-300">{wh.workflow_name}</span>
                     </p>
-                    <p className="font-mono text-[11px] text-slate-400">{wh.ingest_url}</p>
+                    <p className="font-mono text-[11px] text-zinc-400">{wh.ingest_url}</p>
                   </div>
                   <div className="flex gap-2">
                     <Button
@@ -574,14 +574,14 @@ export function IntegrationsPage() {
 
           {deliveries.length > 0 && (
             <div className="space-y-2 pt-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Entregas recientes ({deliveries.length})
               </h3>
-              <ul className="divide-y divide-slate-800/70 rounded-lg border border-slate-800 bg-slate-950/40">
+              <ul className="divide-y divide-slate-800/70 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/40">
                 {deliveries.slice(0, 10).map((deliv) => (
                   <li
                     key={deliv.id}
-                    className="flex items-center justify-between px-3 py-2 text-xs text-slate-300"
+                    className="flex items-center justify-between px-3 py-2 text-xs text-zinc-300"
                   >
                     <span className="truncate font-mono">
                       [{deliv.direction}] {deliv.delivery_id}

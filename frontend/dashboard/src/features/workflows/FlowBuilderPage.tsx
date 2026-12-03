@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addEdge,
@@ -232,11 +232,11 @@ function FlowBuilderCanvas({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121215]/70 px-4 py-3">
         <div className="flex items-center gap-3">
           <Link
             to="/workflows"
-            className="rounded-lg border border-slate-800 p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="rounded-lg border border-white/[0.08] p-2 text-zinc-300 hover:bg-white/[0.07] hover:text-white"
             aria-label="Volver a workflows"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -249,7 +249,7 @@ function FlowBuilderCanvas({
                 label={`v${workflow.current_version_number} · ${workflow.status}`}
               />
             </div>
-            <p className="text-xs text-slate-400">{workflow.description || workflow.slug}</p>
+            <p className="text-xs text-zinc-400">{workflow.description || workflow.slug}</p>
           </div>
         </div>
 
@@ -259,7 +259,7 @@ function FlowBuilderCanvas({
             placeholder="Nota de versión..."
             value={changelog}
             onChange={(e) => setChangelog(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+            className="rounded-lg border border-white/[0.08] bg-[#0B0B0D] px-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500"
           />
           <Button
             variant="secondary"
@@ -298,7 +298,7 @@ function FlowBuilderCanvas({
       {executionMessage && (
         <div
           aria-live="polite"
-          className="flex items-center justify-between rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200"
+          className="flex items-center justify-between rounded-xl border border-orange-500/30 bg-orange-500/10 px-4 py-2.5 text-xs text-orange-200"
         >
           <span>{executionMessage}</span>
           <Link to="/executions" className="font-semibold underline hover:text-white">
@@ -333,8 +333,8 @@ function FlowBuilderCanvas({
       )}
 
       <div className="grid gap-4 lg:grid-cols-[220px_1fr_300px]" style={{ minHeight: "560px" }}>
-        <aside className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-          <p className="mb-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+        <aside className="rounded-xl border border-white/[0.08] bg-[#121215]/70 p-3">
+          <p className="mb-2 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
             Nodos ({nodeCatalog.length})
           </p>
           <div className="space-y-1.5">
@@ -343,16 +343,16 @@ function FlowBuilderCanvas({
                 key={item.type}
                 type="button"
                 onClick={() => handleAddNode(item)}
-                className="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-2.5 py-2 text-left text-xs text-slate-200 transition hover:border-indigo-500/50 hover:bg-slate-800"
+                className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 px-2.5 py-2 text-left text-xs text-zinc-200 transition hover:border-orange-500/50 hover:bg-white/[0.07]"
               >
                 <span>{item.label}</span>
-                <Plus className="h-3.5 w-3.5 text-indigo-400" />
+                <Plus className="h-3.5 w-3.5 text-orange-400" />
               </button>
             ))}
           </div>
         </aside>
 
-        <div className="h-[560px] overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+        <div className="h-[560px] overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B0B0D]">
           <ReactFlow
             nodes={nodes}
             edges={edges}

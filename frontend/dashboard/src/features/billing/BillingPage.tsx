@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, CheckCircle2, CreditCard, RefreshCw } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
@@ -20,15 +20,15 @@ function QuotaBar({ label, used, limit }: { label: string; used: number; limit: 
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
     <div className="space-y-1.5 text-xs">
-      <div className="flex items-center justify-between text-slate-300">
+      <div className="flex items-center justify-between text-zinc-300">
         <span>{label}</span>
         <span className="font-mono">
           {used.toLocaleString()} / {limit.toLocaleString()} ({pct}%)
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
         <div
-          className={`h-full rounded-full ${pct >= 90 ? "bg-amber-400" : "bg-indigo-500"}`}
+          className={`h-full rounded-full ${pct >= 90 ? "bg-amber-400" : "bg-orange-500"}`}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -155,7 +155,7 @@ export function BillingPage() {
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <CardTitle className="flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+                      <CreditCard className="h-4 w-4 text-orange-400" aria-hidden="true" />
                       Plan actual: {overview.subscription.plan_display_name}
                     </CardTitle>
                     <CardDescription>
@@ -203,7 +203,7 @@ export function BillingPage() {
               </CardHeader>
               <CardContent>
                 {overview.usage_records.length === 0 ? (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-zinc-400">
                     Sin cortes registrados todavía. Usa &quot;Registrar corte mensual&quot;.
                   </p>
                 ) : (
@@ -213,7 +213,7 @@ export function BillingPage() {
                         <span className="font-mono text-white">
                           [{rec.period_label}] {rec.metric_name}
                         </span>
-                        <span className="text-slate-300">
+                        <span className="text-zinc-300">
                           {rec.quantity.toLocaleString()} · ${rec.unit_cost_usd}
                         </span>
                       </li>
@@ -236,9 +236,9 @@ export function BillingPage() {
                     </div>
                     <CardDescription>${plan.monthly_price_usd} USD / mes</CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-3 text-xs text-slate-300">
+                  <CardContent className="space-y-3 text-xs text-zinc-300">
                     <p>{plan.description}</p>
-                    <ul className="space-y-1 text-slate-400">
+                    <ul className="space-y-1 text-zinc-400">
                       <li>• {plan.executions_limit.toLocaleString()} ejecuciones/mes</li>
                       <li>• {plan.ai_tokens_limit.toLocaleString()} tokens IA/mes</li>
                       <li>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cpu, Play, Plus, RefreshCw, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
@@ -259,7 +259,7 @@ export function IntelligencePage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 text-orange-400" aria-hidden="true" />
             AI Playground (Salida Estructurada + Guardrails)
           </CardTitle>
           <CardDescription>
@@ -271,17 +271,14 @@ export function IntelligencePage() {
           <form onSubmit={handlePlaygroundSubmit} className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-1.5">
-                <label
-                  htmlFor="ai-task-select"
-                  className="block text-xs font-medium text-slate-300"
-                >
+                <label htmlFor="ai-task-select" className="block text-xs font-medium text-zinc-300">
                   Tarea IA
                 </label>
                 <select
                   id="ai-task-select"
                   value={taskType}
                   onChange={(e) => setTaskType(e.target.value as AITaskType)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
                 >
                   <option value="extract">Extraer</option>
                   <option value="classify">Clasificar</option>
@@ -292,7 +289,7 @@ export function IntelligencePage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="ai-schema-select"
-                  className="block text-xs font-medium text-slate-300"
+                  className="block text-xs font-medium text-zinc-300"
                 >
                   Esquema Pydantic
                 </label>
@@ -300,7 +297,7 @@ export function IntelligencePage() {
                   id="ai-schema-select"
                   value={outputSchema}
                   onChange={(e) => setOutputSchema(e.target.value as AIOutputSchemaName)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
                 >
                   {SCHEMA_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
@@ -320,7 +317,7 @@ export function IntelligencePage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="ai-input-textarea"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-zinc-300"
               >
                 Texto o evento de entrada
               </label>
@@ -330,7 +327,7 @@ export function IntelligencePage() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder="Ej. Factura ORD-420 por USD 450 para cliente@empresa.com con fecha 2026-12-03."
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
               />
             </div>
 
@@ -341,8 +338,8 @@ export function IntelligencePage() {
           </form>
 
           {playgroundResult && (
-            <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/70 p-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400">
+            <div className="space-y-2 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/70 p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-400">
                 <span>
                   Modelo:{" "}
                   <strong className="text-white">{playgroundResult.usage.model_name}</strong> ·
@@ -351,7 +348,7 @@ export function IntelligencePage() {
                 </span>
                 <StatusBadge status="ok" label="Validado Pydantic" />
               </div>
-              <pre className="overflow-x-auto rounded bg-slate-900 p-3 text-[11px] text-emerald-200">
+              <pre className="overflow-x-auto rounded bg-[#121215] p-3 text-[11px] text-emerald-200">
                 {JSON.stringify(playgroundResult.structured_result, null, 2)}
               </pre>
             </div>
@@ -391,7 +388,7 @@ export function IntelligencePage() {
                   aria-label="Tarea del prompt"
                   value={newPromptTask}
                   onChange={(e) => setNewPromptTask(e.target.value as AITaskType)}
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-xs text-white"
                 >
                   <option value="extract">Extraer</option>
                   <option value="classify">Clasificar</option>
@@ -402,7 +399,7 @@ export function IntelligencePage() {
                   aria-label="Esquema del prompt"
                   value={newPromptSchema}
                   onChange={(e) => setNewPromptSchema(e.target.value as AIOutputSchemaName)}
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+                  className="rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-xs text-white"
                 >
                   {SCHEMA_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
@@ -436,14 +433,14 @@ export function IntelligencePage() {
                 description="Se utilizará el prompt seguro por defecto hasta publicar una plantilla."
               />
             ) : (
-              <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800 text-xs">
+              <ul className="divide-y divide-slate-800 rounded-lg border border-white/[0.08] text-xs">
                 {prompts.map((pt) => (
                   <li key={pt.id} className="flex items-center justify-between px-3 py-2.5">
                     <div>
                       <p className="font-semibold text-white">
-                        {pt.key} <span className="text-indigo-300">v{pt.version}</span>
+                        {pt.key} <span className="text-orange-300">v{pt.version}</span>
                       </p>
-                      <p className="text-slate-400">
+                      <p className="text-zinc-400">
                         {pt.task_type} · {pt.output_schema_name}
                       </p>
                     </div>
@@ -458,7 +455,7 @@ export function IntelligencePage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+              <Cpu className="h-4 w-4 text-orange-400" aria-hidden="true" />
               Proveedores de IA (BaseAIProvider)
             </CardTitle>
             <CardDescription>
@@ -478,7 +475,7 @@ export function IntelligencePage() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="ai-provider-type"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-zinc-300"
                   >
                     Tipo
                   </label>
@@ -486,7 +483,7 @@ export function IntelligencePage() {
                     id="ai-provider-type"
                     value={providerType}
                     onChange={(e) => setProviderType(e.target.value as AIProviderType)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+                    className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-xs text-white"
                   >
                     <option value="local_deterministic">Local Determinista</option>
                     <option value="openai_compatible">OpenAI Compatible</option>
@@ -533,18 +530,18 @@ export function IntelligencePage() {
             </form>
 
             {providers.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-zinc-400">
                 Sin proveedores externos registrados (se usa Local Determinista por defecto).
               </p>
             ) : (
-              <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800 text-xs">
+              <ul className="divide-y divide-slate-800 rounded-lg border border-white/[0.08] text-xs">
                 {providers.map((prov) => (
                   <li key={prov.id} className="flex items-center justify-between px-3 py-2.5">
                     <div>
                       <p className="font-semibold text-white">
                         {prov.name} ({prov.model_name})
                       </p>
-                      <p className="text-slate-400">
+                      <p className="text-zinc-400">
                         {prov.provider_type} · Cuota: {prov.monthly_token_budget} tokens
                       </p>
                     </div>

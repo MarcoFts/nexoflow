@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, Ban, RefreshCw, RotateCcw } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
@@ -123,8 +123,8 @@ export function ExecutionsPage() {
             onClick={() => setStatusFilter(opt.value)}
             className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
               statusFilter === opt.value
-                ? "border-indigo-500/50 bg-indigo-500/15 text-indigo-200"
-                : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                ? "border-orange-500/50 bg-orange-500/15 text-orange-200"
+                : "border-white/[0.08] bg-[#121215] text-zinc-400 hover:border-white/15 hover:text-zinc-200"
             }`}
           >
             {opt.label}
@@ -167,7 +167,7 @@ export function ExecutionsPage() {
                         type="button"
                         onClick={() => setSelectedExecutionId(exec.id)}
                         className={`w-full px-4 py-3.5 text-left transition ${
-                          isSelected ? "bg-indigo-500/10" : "hover:bg-slate-800/40"
+                          isSelected ? "bg-orange-500/10" : "hover:bg-white/[0.07]/40"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -176,7 +176,7 @@ export function ExecutionsPage() {
                           </span>
                           <StatusBadge status={mapBadgeStatus(exec.status)} label={exec.status} />
                         </div>
-                        <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
+                        <div className="mt-1 flex items-center justify-between text-xs text-zinc-400">
                           <span>
                             v{exec.version_number} · {exec.duration_ms} ms
                           </span>
@@ -202,15 +202,15 @@ export function ExecutionsPage() {
             </CardHeader>
             <CardContent>
               {!selectedExecutionId ? (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-zinc-400">
                   Haz clic en cualquier ejecución para ver sus entradas, salidas y acciones.
                 </p>
               ) : detailQuery.isLoading ? (
                 <LoadingSkeleton label="Cargando detalle..." />
               ) : selectedDetail ? (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                    <div className="text-xs text-slate-300">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 p-3">
+                    <div className="text-xs text-zinc-300">
                       <p>
                         Estado: <strong>{selectedDetail.status}</strong> · Reintentos:{" "}
                         {selectedDetail.retry_count}/{selectedDetail.max_retries}
@@ -249,7 +249,7 @@ export function ExecutionsPage() {
                     {selectedDetail.node_executions.map((node) => (
                       <li
                         key={node.id}
-                        className="rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs"
+                        className="rounded-lg border border-white/[0.08] bg-[#0B0B0D]/50 p-3 text-xs"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-white">
@@ -257,11 +257,11 @@ export function ExecutionsPage() {
                           </span>
                           <StatusBadge status={mapBadgeStatus(node.status)} label={node.status} />
                         </div>
-                        <p className="mt-1 text-slate-400">
+                        <p className="mt-1 text-zinc-400">
                           Intentos: {node.attempt_count} · Duración: {node.duration_ms} ms
                         </p>
                         {Object.keys(node.output_json).length > 0 && (
-                          <pre className="mt-2 overflow-x-auto rounded bg-slate-900 p-2 text-[11px] text-slate-300">
+                          <pre className="mt-2 overflow-x-auto rounded bg-[#121215] p-2 text-[11px] text-zinc-300">
                             {JSON.stringify(node.output_json, null, 2)}
                           </pre>
                         )}
