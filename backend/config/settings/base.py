@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "apps.workflows",
     "apps.execution",
     "apps.integrations",
+    "apps.intelligence",
 ]
 
 AUTH_USER_MODEL = "identity.User"
