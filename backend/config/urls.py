@@ -28,6 +28,10 @@ urlpatterns = [
         include("apps.integrations.urls"),
     ),
     path(
+        "api/v1/organizations/<uuid:org_id>/intelligence/",
+        include("apps.intelligence.urls"),
+    ),
+    path(
         "api/v1/webhooks/organizations/<uuid:org_id>/ingest/<str:public_token>/",
         WebhookIngestPublicView.as_view(),
         name="webhook-ingest",

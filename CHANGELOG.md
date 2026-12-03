@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Fase 7: AI Intelligence y Gobernanza LLM
+
+### Añadido
+- Backend `apps/intelligence/`: capa agnóstica `BaseAIProvider` (`LocalDeterministicAIProvider` y `OpenAICompatibleHTTPSProvider` con protección SSRF), modelos `AIProviderConfig`, `PromptTemplate` (versionado inmutable por clave) y `AIUsageLog` con PostgreSQL RLS (`0002_enable_rls`).
+- Guardrails contra prompt injection (`<untrusted_data>`), validación estricta de salidas con esquemas Pydantic v2 y control de cuotas mensuales de tokens/costo USD.
+- Conexión real del nodo `AI Processing` en `apps/execution/engine.py`.
+- Frontend `IntelligencePage` (`/intelligence`): AI Playground, gestión de prompts versionados, proveedores IA y métricas de consumo/seguridad.
+- Pruebas (`test_intelligence.py`, `IntelligencePage.test.tsx`) y documentación en [intelligence.md](docs/api/intelligence.md).
+
 ## [No publicado] — Fase 6: Integrations y Conectores Seguros
 
 ### Añadido
