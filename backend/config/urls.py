@@ -14,6 +14,10 @@ urlpatterns = [
         OrganizationDashboardView.as_view(),
         name="organization-dashboard",
     ),
+    path(
+        "api/v1/organizations/<uuid:org_id>/workflows/",
+        include("apps.workflows.urls"),
+    ),
     path("api/v1/organizations/", include("apps.organizations.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="api-schema"),
 ]

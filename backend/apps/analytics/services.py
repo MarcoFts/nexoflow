@@ -9,6 +9,7 @@ from apps.audit.serializers import AuditLogSerializer
 from apps.core.tenancy import tenant_transaction
 from apps.organizations.models import Membership, Organization
 from apps.organizations.rbac import has_permission
+from apps.workflows.models import Workflow, WorkflowStatus
 
 
 def get_organization_dashboard_summary(
@@ -19,6 +20,11 @@ def get_organization_dashboard_summary(
 ) -> dict:
     """Calcula el resumen operativo de la organización dentro de contexto RLS."""
     with tenant_transaction(organization.id):
+        total_workflows = (
+            Workflow.objects.for_organization(organization.id)
+            .exclude(status=WorkflowStatus.ARCHIVED)
+            .count()
+        )
         active_members = (
             Membership.objects.for_organization(organization.id).filter(is_active=True).count()
         )
@@ -47,7 +53,7 @@ def get_organization_dashboard_summary(
             "slug": organization.slug,
         },
         "metrics": {
-            "total_workflows": 0,
+            "total_workflows": total_workflows,
             "recent_executions": 0,
             "successful_executions": 0,
             "failed_executions": 0,
