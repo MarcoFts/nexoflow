@@ -47,6 +47,7 @@ AUTH_USER_MODEL = "identity.User"
 MIDDLEWARE = [
     "apps.core.middleware.CorrelationIdMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.SecurityHeadersMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -152,6 +153,8 @@ REST_FRAMEWORK = {
         "django_filters.rest_framework.DjangoFilterBackend",
     ],
     "DEFAULT_THROTTLE_RATES": {
+        "anon": "120/min",
+        "user": "600/min",
         "auth_login": "10/min",
         "auth_register": "5/min",
         "auth_password_reset": "5/min",  # nosec B105
@@ -182,7 +185,7 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 # Versión de aplicación expuesta en healthcheck y remitente de correo por defecto
-NEXOFLOW_VERSION = os.environ.get("NEXOFLOW_VERSION", "0.1.0-phase1")
+NEXOFLOW_VERSION = os.environ.get("NEXOFLOW_VERSION", "1.0.0")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@nexoflow.local")
 
 # Logging estructurado en JSON con identificador de correlación y redacción de secretos
