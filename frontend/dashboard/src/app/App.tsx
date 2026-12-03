@@ -9,6 +9,7 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { CreateOrganizationForm } from "@/features/auth/OnboardingOrganizationPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { DataEnginePage } from "@/features/data-engine/DataEnginePage";
 import { ExecutionsPage } from "@/features/executions/ExecutionsPage";
 import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 import { IntelligencePage } from "@/features/intelligence/IntelligencePage";
@@ -163,15 +164,7 @@ export function App() {
               path="/data-engine"
               element={
                 <ProtectedLayout>
-                  <ModulePlaceholderPage
-                    title="Data Engine"
-                    description="Transformación declarativa, normalización y aprobaciones humanas."
-                    phaseLabel="Planificado para Fase 8"
-                    capabilities={[
-                      "Validación de calidad y limpieza de datos",
-                      "Pausa y reanudación segura con aprobaciones",
-                    ]}
-                  />
+                  <DataEnginePage />
                 </ProtectedLayout>
               }
             />
