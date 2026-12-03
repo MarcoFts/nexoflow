@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Fase 8: Data Engine y Aprobaciones Humanas
+
+### Añadido
+- Backend `apps/data_engine/`: modelos `DataPipeline` y `DataPipelineRun` con PostgreSQL RLS (`0002_enable_rls`), procesador declarativo sin `eval`/`exec` (`normalize_email`, `mask_pii`, `to_number`, `required`, `type_check`, `min_value`, `quality_score`) y conexión opcional por `pipeline_id` en nodos `Transform Data`.
+- Backend `apps/notifications/`: modelos `ApprovalRequest` y `Notification` con PostgreSQL RLS (`0002_enable_rls`), creación automática al pausar un nodo `Approval` en `waiting_approval`, validación jerárquica de rol (`operator` / `admin` / `owner`) y reanudación idempotente del grafo DAG en Celery al aprobar.
+- Frontend `DataEnginePage` (`/data-engine`): centro de aprobaciones Human-in-the-Loop, notificaciones operativas y constructor/ejecutor de pipelines de calidad de datos.
+- Pruebas (`test_data_engine_and_approvals.py`, `DataEnginePage.test.tsx`) y documentación en [data-engine-and-approvals.md](docs/api/data-engine-and-approvals.md).
+
 ## [No publicado] — Fase 7: AI Intelligence y Gobernanza LLM
 
 ### Añadido
