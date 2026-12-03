@@ -9,6 +9,7 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { CreateOrganizationForm } from "@/features/auth/OnboardingOrganizationPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { ExecutionsPage } from "@/features/executions/ExecutionsPage";
 import { ModulePlaceholderPage } from "@/features/placeholders/ModulePlaceholderPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { TeamPage } from "@/features/team/TeamPage";
@@ -136,15 +137,7 @@ export function App() {
               path="/executions"
               element={
                 <ProtectedLayout>
-                  <ModulePlaceholderPage
-                    title="Executions"
-                    description="Centro de ejecución, reintentos idempotentes y trazabilidad."
-                    phaseLabel="Planificado para Fase 5"
-                    capabilities={[
-                      "Motor DAG asíncrono sobre Celery y Redis",
-                      "Estados Pending, Running, Waiting Approval, Completed y Failed",
-                    ]}
-                  />
+                  <ExecutionsPage />
                 </ProtectedLayout>
               }
             />

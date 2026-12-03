@@ -12,7 +12,7 @@ import {
   type Edge,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowLeft, CheckCircle2, Play, Plus, Save, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Play, Plus, Rocket, Save, ShieldCheck } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/components/Button";
@@ -21,6 +21,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { NodeInspectorPanel } from "@/features/workflows/NodeInspectorPanel";
 import { WorkflowNodeCard, type WorkflowFlowNode } from "@/features/workflows/WorkflowNodeCard";
 import { ApiError } from "@/lib/apiClient";
+import { executeWorkflow } from "@/services/executionService";
 import {
   fetchNodeTypeCatalog,
   fetchWorkflowDetail,
@@ -118,6 +119,7 @@ function FlowBuilderCanvas({
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [changelog, setChangelog] = useState("");
   const [validationResult, setValidationResult] = useState<WorkflowValidationResult | null>(null);
+  const [executionMessage, setExecutionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const seqRef = useRef(initialElements.nodes.length + initialElements.edges.length + 1);
 
@@ -163,6 +165,20 @@ function FlowBuilderCanvas({
     },
     onError: (err) => {
       setActionError(err instanceof ApiError ? err.message : "No se pudo cambiar el estado.");
+    },
+  });
+
+  const executeMutation = useMutation({
+    mutationFn: () => executeWorkflow(orgId, workflow.id, {}),
+    onSuccess: async (res) => {
+      setActionError(null);
+      setExecutionMessage(`Ejecución ${res.execution.id} iniciada (${res.execution.status}).`);
+      await queryClient.invalidateQueries({
+        queryKey: ["organizations", orgId, "executions"],
+      });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "No se pudo ejecutar el workflow.");
     },
   });
 
@@ -267,10 +283,29 @@ function FlowBuilderCanvas({
             <Play className="h-4 w-4" />
             {workflow.status === "active" ? "Pasar a borrador" : "Activar"}
           </Button>
+          <Button
+            variant="secondary"
+            onClick={() => executeMutation.mutate()}
+            loading={executeMutation.isPending}
+          >
+            <Rocket className="h-4 w-4" />
+            Ejecutar
+          </Button>
         </div>
       </div>
 
       {actionError && <ErrorAlert title="Error en Flow Builder" message={actionError} />}
+      {executionMessage && (
+        <div
+          aria-live="polite"
+          className="flex items-center justify-between rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200"
+        >
+          <span>{executionMessage}</span>
+          <Link to="/executions" className="font-semibold underline hover:text-white">
+            Ver en Execution Center
+          </Link>
+        </div>
+      )}
 
       {validationResult && (
         <div
