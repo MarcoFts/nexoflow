@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Fase 3: Dashboard y Experiencia Base
+
+### Añadido
+- Backend `apps/analytics/`: endpoint `GET /api/v1/organizations/<uuid:org_id>/dashboard/` con métricas del tenant, consumo de recursos y actividad reciente filtrada por RBAC y contexto RLS.
+- Frontend `AuthContext` + `apiClient` con `access_token` en memoria, restauración silenciosa por cookie `HttpOnly` y envío automático de `X-CSRFToken`.
+- Sistema de diseño base (`Button`, `Card`, `Input`, `MetricCard`, `FeedbackStates`, `OrganizationSwitcher`) y `AppShell` SaaS responsive con los 10 módulos de navegación oficiales.
+- Vistas de autenticación (`Login`, `Register`, `ForgotPassword`), onboarding de organización, `Overview` conectado a datos reales, `Team & Members` y `Settings` (sesiones + salud de infraestructura).
+- Pruebas unitarias y de integración (`test_analytics_dashboard.py`, `LoginPage.test.tsx`, `DashboardPage.test.tsx`, `AppShellNavigation.test.tsx`).
+
 ## [No publicado] — Fase 2: Identidad y Organizaciones
 
 ### Añadido

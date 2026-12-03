@@ -4,9 +4,16 @@ from django.conf import settings
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.analytics.views import OrganizationDashboardView
+
 urlpatterns = [
     path("api/v1/", include("apps.core.urls")),
     path("api/v1/auth/", include("apps.identity.urls")),
+    path(
+        "api/v1/organizations/<uuid:org_id>/dashboard/",
+        OrganizationDashboardView.as_view(),
+        name="organization-dashboard",
+    ),
     path("api/v1/organizations/", include("apps.organizations.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="api-schema"),
 ]
