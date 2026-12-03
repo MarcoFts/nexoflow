@@ -36,3 +36,21 @@ class CorrelationIdMiddleware:
 
         response[self.HEADER_NAME] = correlation_id
         return response
+
+
+class SecurityHeadersMiddleware:
+    """Inyecta cabeceras defensivas OWASP ASVS y Cache-Control no-store en API sensible."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        response = self.get_response(request)
+        response.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+
+        if request.path.startswith("/api/v1/auth/") or request.path.startswith(
+            "/api/v1/organizations/"
+        ):
+            response["Cache-Control"] = "no-store"
+        return response

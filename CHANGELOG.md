@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [1.0.0] — Fase 10: Hardening, Observabilidad, Pruebas E2E y Release de Producción
+
+### Añadido
+- Backend `apps/core/`: `SecurityHeadersMiddleware` (`Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` en rutas sensibles), sondas `GET /api/v1/live/` y `GET /api/v1/ready/`, y comando de auditoría `python manage.py verify_rls` sobre las 17 tablas multi-tenant con RLS forzado.
+- Hardening de `config/settings/prod.py` (validación fail-fast de `ALLOWED_HOSTS` y anillo de claves `EnvKeyProvider`, `AnonRateThrottle`/`UserRateThrottle`, `SECURE_SSL_REDIRECT`, `SECURE_REFERRER_POLICY`) e `infrastructure/docker/frontend/nginx.conf` (`server_tokens off`, proxy `/api/` y cabeceras en activos estáticos).
+- Frontend: code-splitting por módulo con `React.lazy` + `Suspense` en `App.tsx` y eliminación de `ModulePlaceholderPage`.
+- Prueba integral end-to-end [test_e2e_platform_flow.py](backend/tests/test_e2e_platform_flow.py) recorriendo los 11 módulos y runbook de producción en [production-runbook.md](docs/operations/production-runbook.md).
+
 ## [No publicado] — Fase 9: Analytics Avanzado y Billing SaaS
 
 ### Añadido
