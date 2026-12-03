@@ -10,6 +10,7 @@ import { CreateOrganizationForm } from "@/features/auth/OnboardingOrganizationPa
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ExecutionsPage } from "@/features/executions/ExecutionsPage";
+import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 import { ModulePlaceholderPage } from "@/features/placeholders/ModulePlaceholderPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { TeamPage } from "@/features/team/TeamPage";
@@ -145,15 +146,7 @@ export function App() {
               path="/integrations"
               element={
                 <ProtectedLayout>
-                  <ModulePlaceholderPage
-                    title="Integrations"
-                    description="Conectores REST, Webhooks, correo y credenciales cifradas."
-                    phaseLabel="Planificado para Fase 6"
-                    capabilities={[
-                      "Protección SSRF y firma HMAC en webhooks",
-                      "Cifrado AES-256-GCM con rotación de claves",
-                    ]}
-                  />
+                  <IntegrationsPage />
                 </ProtectedLayout>
               }
             />
