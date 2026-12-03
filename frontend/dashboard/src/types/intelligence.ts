@@ -1,3 +1,9 @@
+import type {
+  WorkflowAssertionItem,
+  WorkflowGraphDefinition,
+  WorkflowValidationResult,
+} from "@/types/workflow";
+
 export type AIProviderType = "local_deterministic" | "openai_compatible" | "anthropic" | "gemini";
 
 export type AITaskType = "classify" | "extract" | "summarize" | "transform";
@@ -9,7 +15,9 @@ export type AIOutputSchemaName =
   | "ClassificationOutput"
   | "ExtractionOutput"
   | "SummaryOutput"
-  | "TransformOutput";
+  | "TransformOutput"
+  | "WorkflowCopilotOutput"
+  | "ExecutionDiagnosisOutput";
 
 export interface AIProviderItem {
   id: string;
@@ -105,4 +113,63 @@ export interface AIRoutingPolicyItem {
   is_default: boolean;
   is_active: boolean;
   created_at: string;
+}
+
+export interface CopilotSuggestedTestCase {
+  name: string;
+  description: string;
+  input_payload: Record<string, unknown>;
+  mock_responses: Record<string, unknown>;
+  assertions: WorkflowAssertionItem[];
+}
+
+export interface CopilotWorkflowDraft {
+  name: string;
+  description: string;
+  rationale: string;
+  definition: WorkflowGraphDefinition;
+  suggested_test_cases: CopilotSuggestedTestCase[];
+}
+
+export interface CopilotUsageTelemetry {
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  estimated_cost_usd: string;
+  model_name: string;
+  provider_type: string;
+  latency_ms: number;
+  pii_entities_protected?: Record<string, number>;
+}
+
+export interface CopilotGenerateWorkflowResponse {
+  workflow_draft: CopilotWorkflowDraft;
+  validation: WorkflowValidationResult;
+  usage: CopilotUsageTelemetry;
+}
+
+export interface CopilotDiagnosisResult {
+  root_cause: string;
+  category:
+    | "ssrf_egress"
+    | "http_upstream"
+    | "validation_data"
+    | "ai_guardrail"
+    | "timeout"
+    | "approval_rejected"
+    | "unknown";
+  severity: "low" | "medium" | "high" | "critical";
+  explanation: string;
+  recommended_actions: string[];
+  suggested_override_context: Record<string, unknown>;
+  suggested_replay_node_id: string | null;
+  confidence: number;
+}
+
+export interface CopilotDiagnoseResponse {
+  source: "execution" | "dlq";
+  target_id: string;
+  diagnosis: CopilotDiagnosisResult;
+  pii_protection_mode: PIIProtectionMode;
+  usage: CopilotUsageTelemetry;
 }

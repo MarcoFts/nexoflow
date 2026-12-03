@@ -24,6 +24,7 @@ import {
   Rocket,
   Save,
   ShieldCheck,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import { Button } from "@/components/Button";
 import { ErrorAlert, LoadingSkeleton } from "@/components/FeedbackStates";
 import { Input } from "@/components/Input";
 import { StatusBadge } from "@/components/StatusBadge";
+import { FlowCopilotPanel } from "@/features/workflows/FlowCopilotPanel";
 import { NodeInspectorPanel } from "@/features/workflows/NodeInspectorPanel";
 import { WorkflowNodeCard, type WorkflowFlowNode } from "@/features/workflows/WorkflowNodeCard";
 import { WorkflowTestPanel } from "@/features/workflows/WorkflowTestPanel";
@@ -151,6 +153,7 @@ function FlowBuilderCanvas({
   const [schedTz, setSchedTz] = useState("America/Santiago");
   const [shadowPanelOpen, setShadowPanelOpen] = useState(false);
   const [testsPanelOpen, setTestsPanelOpen] = useState(false);
+  const [copilotPanelOpen, setCopilotPanelOpen] = useState(false);
   const [shadowVerId, setShadowVerId] = useState<string>(workflow.shadow_version_id ?? "");
   const [shadowRate, setShadowRate] = useState<string>(String(workflow.shadow_sample_rate ?? 0));
   const [actionError, setActionError] = useState<string | null>(null);
@@ -431,6 +434,10 @@ function FlowBuilderCanvas({
             <FlaskConical className="h-4 w-4" />
             Tests
           </Button>
+          <Button variant="secondary" onClick={() => setCopilotPanelOpen((open) => !open)}>
+            <Sparkles className="h-4 w-4" />
+            AI Copilot
+          </Button>
           <Button
             variant="secondary"
             onClick={() => executeMutation.mutate()}
@@ -459,6 +466,24 @@ function FlowBuilderCanvas({
             Ver en Execution Center
           </Link>
         </div>
+      )}
+
+      {copilotPanelOpen && (
+        <FlowCopilotPanel
+          orgId={orgId}
+          workflowId={workflow.id}
+          onApplyDefinition={(definition, validation) => {
+            const nextElements = toFlowElements(definition, catalogMap);
+            setNodes(nextElements.nodes);
+            setEdges(nextElements.edges);
+            setVariables(definition.variables ?? []);
+            setSelectedNodeId(null);
+            setValidationResult(validation);
+            setChangelog("Generado con AI Flow Copilot");
+            seqRef.current += nextElements.nodes.length + nextElements.edges.length + 1;
+          }}
+          onClose={() => setCopilotPanelOpen(false)}
+        />
       )}
 
       {testsPanelOpen && (

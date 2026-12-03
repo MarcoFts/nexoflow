@@ -452,6 +452,8 @@ def run_ai_task(
     provider_id: str | None = None,
     pii_protection_mode: str | None = None,
     use_cache: bool | None = None,
+    system_prompt_override: str | None = None,
+    block_on_injection: bool = True,
 ) -> dict[str, Any]:
     """Ejecuta tarea IA con PII Vault, caché normalizada, fallback multi-LLM y cuotas."""
     with tenant_transaction(organization.id):
@@ -502,7 +504,7 @@ def run_ai_task(
     cache_ttl = routing_policy.cache_ttl_seconds if routing_policy is not None else 3600
 
     try:
-        inspect_and_frame_untrusted_input(text, block_on_detection=True)
+        inspect_and_frame_untrusted_input(text, block_on_detection=block_on_injection)
     except PromptInjectionError as exc:
         with tenant_transaction(organization.id):
             AIUsageLog.objects.create(
@@ -602,7 +604,9 @@ def run_ai_task(
                 }
 
         system_prompt = (
-            template.system_prompt
+            system_prompt_override
+            if system_prompt_override is not None
+            else template.system_prompt
             if template is not None
             else (
                 "Eres un extractor estructurado de NexoFlow. Responde únicamente JSON válido "

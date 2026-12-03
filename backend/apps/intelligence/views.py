@@ -9,6 +9,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.tenancy import tenant_transaction
+from apps.intelligence.copilot import (
+    diagnose_execution_failure,
+    generate_workflow_from_prompt,
+)
 from apps.intelligence.guardrails import AIQuotaExceededError, PromptInjectionError
 from apps.intelligence.models import AIProviderConfig, AIRoutingPolicy, PromptTemplate
 from apps.intelligence.serializers import (
@@ -18,6 +22,8 @@ from apps.intelligence.serializers import (
     AIRoutingPolicyCreateSerializer,
     AIRoutingPolicySerializer,
     AIUsageLogSerializer,
+    CopilotDiagnoseSerializer,
+    CopilotGenerateWorkflowSerializer,
     PromptTemplateCreateSerializer,
     PromptTemplateSerializer,
 )
@@ -281,3 +287,75 @@ class AIRoutingPolicyDeleteView(APIView):
             actor=request.user,
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AICopilotGenerateWorkflowView(APIView):
+    """Genera un borrador DAG validado y tests sandbox desde lenguaje natural."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:write"
+
+    @extend_schema(
+        request=CopilotGenerateWorkflowSerializer,
+        summary="Generar flujo DAG con AI Flow Copilot",
+        tags=["Intelligence"],
+    )
+    def post(self, request: Request, org_id) -> Response:
+        """Transforma un prompt en un grafo DAG válido de NexoFlow."""
+        serializer = CopilotGenerateWorkflowSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        provider_id = serializer.validated_data.get("provider_id")
+        try:
+            result = generate_workflow_from_prompt(
+                organization=request.organization,
+                actor=request.user,
+                prompt=serializer.validated_data["prompt"],
+                provider_id=str(provider_id) if provider_id else None,
+                pii_protection_mode=serializer.validated_data.get("pii_protection_mode"),
+            )
+        except PromptInjectionError as exc:
+            return Response(
+                {"detail": str(exc), "code": "prompt_injection_blocked"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except AIQuotaExceededError as exc:
+            return Response(
+                {"detail": str(exc), "code": "ai_quota_exceeded"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        return Response(result, status=status.HTTP_200_OK)
+
+
+class AICopilotDiagnoseView(APIView):
+    """Diagnostica fallos de ejecución o DLQ protegiendo PII con PII Vault."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:read"
+
+    @extend_schema(
+        request=CopilotDiagnoseSerializer,
+        summary="Diagnosticar ejecución o DLQ con AI Debugger",
+        tags=["Intelligence"],
+    )
+    def post(self, request: Request, org_id) -> Response:
+        """Analiza causa raíz y sugiere override JSON para Time-Travel Replay."""
+        serializer = CopilotDiagnoseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        exec_id = serializer.validated_data.get("execution_id")
+        dlq_id = serializer.validated_data.get("dlq_event_id")
+        provider_id = serializer.validated_data.get("provider_id")
+        try:
+            result = diagnose_execution_failure(
+                organization=request.organization,
+                actor=request.user,
+                execution_id=str(exec_id) if exec_id else None,
+                dlq_event_id=str(dlq_id) if dlq_id else None,
+                provider_id=str(provider_id) if provider_id else None,
+                pii_protection_mode=serializer.validated_data.get("pii_protection_mode"),
+            )
+        except AIQuotaExceededError as exc:
+            return Response(
+                {"detail": str(exc), "code": "ai_quota_exceeded"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        return Response(result, status=status.HTTP_200_OK)
