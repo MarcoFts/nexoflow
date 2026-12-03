@@ -13,6 +13,7 @@ from apps.integrations.connectors import (
     execute_send_email_node,
     execute_webhook_node,
 )
+from apps.intelligence.services import execute_ai_processing_node
 from apps.workflows.node_schemas import NodeType
 from apps.workflows.validator import validate_workflow_definition
 
@@ -139,6 +140,16 @@ def _execute_single_node(
     if node_type == NodeType.SEND_EMAIL:
         return (
             execute_send_email_node(
+                organization_id=organization_id,
+                config=config,
+                context=context,
+            ),
+            None,
+        )
+
+    if node_type == NodeType.AI_PROCESSING:
+        return (
+            execute_ai_processing_node(
                 organization_id=organization_id,
                 config=config,
                 context=context,
