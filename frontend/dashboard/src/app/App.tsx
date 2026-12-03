@@ -4,16 +4,17 @@ import { X } from "lucide-react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider, useAuth } from "@/app/AuthContext";
 import { LoadingSkeleton } from "@/components/FeedbackStates";
+import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { CreateOrganizationForm } from "@/features/auth/OnboardingOrganizationPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
+import { BillingPage } from "@/features/billing/BillingPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { DataEnginePage } from "@/features/data-engine/DataEnginePage";
 import { ExecutionsPage } from "@/features/executions/ExecutionsPage";
 import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
 import { IntelligencePage } from "@/features/intelligence/IntelligencePage";
-import { ModulePlaceholderPage } from "@/features/placeholders/ModulePlaceholderPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { TeamPage } from "@/features/team/TeamPage";
 import { FlowBuilderPage } from "@/features/workflows/FlowBuilderPage";
@@ -172,15 +173,7 @@ export function App() {
               path="/analytics"
               element={
                 <ProtectedLayout>
-                  <ModulePlaceholderPage
-                    title="Analytics"
-                    description="Reportes avanzados, tiempos por nodo y consumo operativo."
-                    phaseLabel="Planificado para Fase 9"
-                    capabilities={[
-                      "Tendencias históricas de ejecuciones",
-                      "Desglose de costos y cuotas por organización",
-                    ]}
-                  />
+                  <AnalyticsPage />
                 </ProtectedLayout>
               }
             />
@@ -204,15 +197,7 @@ export function App() {
               path="/billing"
               element={
                 <ProtectedLayout>
-                  <ModulePlaceholderPage
-                    title="Billing"
-                    description="Planes, límites de consumo y preparación comercial SaaS."
-                    phaseLabel="Planificado para Fase 9"
-                    capabilities={[
-                      "Gestión de planes y cuotas por organización",
-                      "Auditoría de consumo mensual",
-                    ]}
-                  />
+                  <BillingPage />
                 </ProtectedLayout>
               }
             />
