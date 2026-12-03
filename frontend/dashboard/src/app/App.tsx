@@ -11,6 +11,7 @@ import { RegisterPage } from "@/features/auth/RegisterPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ExecutionsPage } from "@/features/executions/ExecutionsPage";
 import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
+import { IntelligencePage } from "@/features/intelligence/IntelligencePage";
 import { ModulePlaceholderPage } from "@/features/placeholders/ModulePlaceholderPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { TeamPage } from "@/features/team/TeamPage";
@@ -154,15 +155,7 @@ export function App() {
               path="/intelligence"
               element={
                 <ProtectedLayout>
-                  <ModulePlaceholderPage
-                    title="AI Intelligence"
-                    description="Capa agnóstica de IA con validación Pydantic y control de costos."
-                    phaseLabel="Planificado para Fase 7"
-                    capabilities={[
-                      "Clasificación, extracción y resúmenes estructurados",
-                      "Prompts versionados y defensa contra prompt injection",
-                    ]}
-                  />
+                  <IntelligencePage />
                 </ProtectedLayout>
               }
             />
