@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
+import * as securityService from "@/services/securityService";
 
 const mockNavigate = vi.fn();
 const mockLogin = vi.fn();
@@ -189,5 +190,32 @@ describe("Phase 13 Enterprise Security Hub & MFA Login", () => {
       expect(mockCompleteMfaLogin).toHaveBeenCalledWith("mfa-chal-token", "654321", false);
     });
     expect(mockNavigate).toHaveBeenCalledWith("/", { replace: true });
+  });
+
+  it("renderiza el código QR TOTP SVG y la clave manual al configurar MFA", async () => {
+    vi.mocked(securityService.enrollTOTPDevice).mockResolvedValueOnce({
+      device_id: "mfa-1",
+      name: "Authenticator",
+      secret: "5QCH2JKDRJWFSQ4BMN6F3O2BKTVTS43L",
+      otpauth_uri:
+        "otpauth://totp/NexoFlow:marco%40acme.cl?secret=5QCH2JKDRJWFSQ4BMN6F3O2BKTVTS43L&issuer=NexoFlow",
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Seguridad & MFA" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar TOTP" }));
+
+    const qrImg = await screen.findByRole("img", { name: "Código QR TOTP" });
+    expect(qrImg).toBeInTheDocument();
+    expect(qrImg.querySelector("svg")).not.toBeNull();
+    expect(screen.getByText("5QCH2JKDRJWFSQ4BMN6F3O2BKTVTS43L")).toBeInTheDocument();
   });
 });

@@ -132,7 +132,7 @@ export function AppShell({
           <BrandMark className="h-8 w-8 shrink-0" />
           <div>
             <p className="font-display text-sm font-semibold tracking-tight text-white">NexoFlow</p>
-            <p className="font-mono text-[10px] text-zinc-500">v1.0 · enterprise</p>
+            <p className="font-mono text-[10px] text-zinc-500">v2.0 · enterprise</p>
           </div>
         </div>
 
