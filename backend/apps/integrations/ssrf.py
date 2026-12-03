@@ -3,6 +3,7 @@
 import http.client
 import ipaddress
 import json
+import re
 import socket
 import ssl
 from dataclasses import dataclass
@@ -14,10 +15,17 @@ _METADATA_IP = ipaddress.ip_address("169.254.169.254")
 _ALLOWED_METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE"})
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _BLOCKED_HOSTNAMES = frozenset({"localhost", "localhost.localdomain"})
+_DOMAIN_PATTERN_RE = re.compile(
+    r"^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+)
 
 
 class SSRFBlockedError(ValueError):
     """Excepción lanzada cuando una URL o IP viola la política anti-SSRF."""
+
+
+class EgressBlockedError(SSRFBlockedError):
+    """Excepción lanzada cuando un dominio saliente no está en el allowlist de la organización."""
 
 
 @dataclass(frozen=True)
@@ -158,6 +166,75 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(raw_sock, server_hostname=self._sni_hostname)
 
 
+def validate_domain_pattern(pattern: str) -> str:
+    """Valida y normaliza un patrón de dominio permitido para Egress Firewall."""
+    normalized = str(pattern or "").strip().lower().rstrip(".")
+    if not normalized or not _DOMAIN_PATTERN_RE.match(normalized):
+        raise ValueError(
+            "Patrón de dominio inválido. Usa un FQDN válido o comodín simple (ej. *.hubapi.com)."
+        )
+    bare = normalized.removeprefix("*.")
+    if (
+        bare in _BLOCKED_HOSTNAMES
+        or bare.endswith(".localhost")
+        or bare.endswith(".local")
+        or bare.endswith(".internal")
+    ):
+        raise ValueError("No se permiten dominios internos en el Egress Firewall.")
+    return normalized
+
+
+def match_domain_pattern(hostname: str, pattern: str) -> bool:
+    """Evalúa si un hostname coincide con una regla exacta o comodín simple (*.dominio.tld)."""
+    host = hostname.strip().lower().rstrip(".")
+    pat = pattern.strip().lower().rstrip(".")
+    if not pat:
+        return False
+    if pat.startswith("*."):
+        suffix = pat[1:]  # incluye el punto inicial: '.hubapi.com'
+        return host.endswith(suffix) and len(host) > len(suffix)
+    return host == pat
+
+
+def enforce_organization_egress_policy(
+    *,
+    organization_id: str,
+    hostname: str,
+    port: int,
+    url: str,
+) -> None:
+    """Aplica el Egress Firewall opt-in de la organización y audita cualquier bloqueo."""
+    from apps.audit.services import record_audit_event
+    from apps.core.tenancy import tenant_transaction
+    from apps.integrations.models import OrganizationEgressRule
+    from apps.organizations.models import Organization
+
+    org = Organization.objects.only("id", "settings_json").filter(id=organization_id).first()
+    if org is None:
+        return
+    if not bool((org.settings_json or {}).get("egress_allowlist_enabled", False)):
+        return
+
+    with tenant_transaction(organization_id):
+        rules = list(
+            OrganizationEgressRule.objects.for_organization(organization_id).filter(is_active=True)
+        )
+        for rule in rules:
+            ports = [int(p) for p in (rule.allowed_ports or [443])]
+            if match_domain_pattern(hostname, rule.domain_pattern) and port in ports:
+                return
+
+    record_audit_event(
+        "egress.blocked",
+        organization=org,
+        resource_type="egress",
+        metadata={"hostname": hostname, "port": port, "url": url[:500]},
+    )
+    raise EgressBlockedError(
+        f"Dominio bloqueado por el Egress Firewall de la organización: {hostname}:{port}"
+    )
+
+
 def safe_https_request(
     *,
     method: str,
@@ -169,8 +246,10 @@ def safe_https_request(
     max_response_bytes: int = 524288,
     resolver=socket.getaddrinfo,
     connection_factory=_PinnedHTTPSConnection,
+    organization_id: str | None = None,
+    egress_checker=enforce_organization_egress_policy,
 ) -> OutboundHttpResponse:
-    """Ejecuta una petición HTTPS segura con validación SSRF por cada redirección."""
+    """Ejecuta una petición HTTPS segura con validación SSRF y Egress por cada redirección."""
     normalized_method = method.upper().strip()
     if normalized_method not in _ALLOWED_METHODS:
         raise SSRFBlockedError(f"Método HTTP no permitido: {method}")
@@ -185,6 +264,13 @@ def safe_https_request(
             current_url,
             resolver=resolver,
         )
+        if organization_id:
+            egress_checker(
+                organization_id=str(organization_id),
+                hostname=hostname,
+                port=port,
+                url=current_url,
+            )
         conn = connection_factory(
             resolved_ip=resolved_ip,
             hostname=hostname,
