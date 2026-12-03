@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Fase 4: Workflows y Flow Builder
+
+### Añadido
+- Backend `apps/workflows/`: modelos `Workflow` y `WorkflowVersion` inmutable con aislamiento PostgreSQL RLS (`0002_enable_rls`), catálogo de los 10 tipos de nodos con esquemas Pydantic v2 declarativos (sin `eval`/`exec`), validador DAG (algoritmo de Kahn, alcanzabilidad desde `Trigger`, validación de contratos) y endpoints versionados.
+- Integración de `total_workflows` real en `apps/analytics/`.
+- Frontend: `@xyflow/react@13.0.3`, listado `WorkflowsListPage` y editor visual `FlowBuilderPage` con paleta de 10 nodos, inspector de parámetros/variables/historial, validación DAG en vivo y guardado de versiones inmutables.
+- Pruebas automatizadas (`test_workflows.py`, `WorkflowsPage.test.tsx`) y documentación en [workflows.md](docs/api/workflows.md).
+
 ## [No publicado] — Fase 3: Dashboard y Experiencia Base
 
 ### Añadido
