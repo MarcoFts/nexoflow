@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Lock, ShieldCheck, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, Lock, ShieldCheck, Trash2 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/Card";
 import { ErrorAlert, LoadingSkeleton } from "@/components/FeedbackStates";
@@ -128,8 +129,19 @@ export function MFASecurityPanel() {
   const [deviceName, setDeviceName] = useState("Authenticator");
   const [pendingEnroll, setPendingEnroll] = useState<TOTPEnrollResponse | null>(null);
   const [confirmCode, setConfirmCode] = useState("");
+  const [copiedSecret, setCopiedSecret] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  async function handleCopySecret(secret: string) {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopiedSecret(true);
+      window.setTimeout(() => setCopiedSecret(false), 2000);
+    } catch {
+      setCopiedSecret(false);
+    }
+  }
 
   const devicesQuery = useQuery({
     queryKey: ["auth", "mfa", "devices"],
@@ -173,7 +185,7 @@ export function MFASecurityPanel() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {errorMsg && <ErrorAlert message={errorMsg} />}
+        {errorMsg && <ErrorAlert title="Error de verificación MFA" message={errorMsg} />}
 
         {recoveryCodes && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
@@ -183,23 +195,78 @@ export function MFASecurityPanel() {
         )}
 
         {pendingEnroll ? (
-          <div className="space-y-3 rounded-xl border border-white/10 bg-[#141418] p-4">
-            <p className="text-sm font-medium text-zinc-200">
-              Escanea o ingresa este secreto en tu app autenticadora:
-            </p>
-            <p className="font-mono text-xs text-orange-300">{pendingEnroll.secret}</p>
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="min-w-[200px] flex-1">
-                <Input
-                  label="Código de verificación (6 dígitos)"
-                  value={confirmCode}
-                  onChange={(e) => setConfirmCode(e.target.value)}
-                  placeholder="123456"
+          <div className="space-y-4 rounded-xl border border-white/10 bg-[#141418] p-4">
+            <div className="flex flex-wrap items-start gap-5">
+              <div
+                role="img"
+                aria-label="Código QR TOTP"
+                className="shrink-0 rounded-xl bg-white p-3 shadow-sm"
+              >
+                <QRCodeSVG
+                  value={pendingEnroll.otpauth_uri}
+                  size={184}
+                  level="M"
+                  includeMargin
+                  title="Código QR TOTP para app autenticadora"
                 />
               </div>
-              <Button onClick={() => confirmMutation.mutate()} loading={confirmMutation.isPending}>
-                Confirmar TOTP
-              </Button>
+              <div className="min-w-[240px] flex-1 space-y-3">
+                <p className="text-sm font-medium text-zinc-200">
+                  Escanea este código QR con Google Authenticator, Authy o 1Password, o ingresa la
+                  clave manual:
+                </p>
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-[#0B0B0D] px-3 py-2">
+                  <code className="flex-1 break-all font-mono text-xs text-orange-300">
+                    {pendingEnroll.secret}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySecret(pendingEnroll.secret)}
+                    className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.08]"
+                  >
+                    {copiedSecret ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                        Copiado
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        Copiar clave
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="min-w-[180px] flex-1">
+                    <Input
+                      label="Código de verificación (6 dígitos)"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={confirmCode}
+                      onChange={(e) => setConfirmCode(e.target.value)}
+                      placeholder="123456"
+                    />
+                  </div>
+                  <Button
+                    onClick={() => confirmMutation.mutate()}
+                    loading={confirmMutation.isPending}
+                  >
+                    Confirmar TOTP
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setPendingEnroll(null);
+                      setConfirmCode("");
+                      setErrorMsg(null);
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
             </div>
           </div>
         ) : (
