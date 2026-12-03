@@ -1,0 +1,58 @@
+# Entorno aislado para ejecución de pruebas automatizadas sin afectar datos de desarrollo
+services:
+  db_test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nexoflow_test
+      POSTGRES_USER: nexoflow_test
+      POSTGRES_PASSWORD: nexoflow_test_password
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks:
+      - test_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexoflow_test -d nexoflow_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis_test:
+    image: redis:7-alpine
+    networks:
+      - test_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend_test:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backend/Dockerfile
+      target: dev
+    init: true
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      POSTGRES_DB: nexoflow_test
+      POSTGRES_USER: nexoflow_test
+      POSTGRES_PASSWORD: nexoflow_test_password
+      POSTGRES_HOST: db_test
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis_test:6379/0
+      CELERY_BROKER_URL: redis://redis_test:6379/1
+      CELERY_RESULT_BACKEND: redis://redis_test:6379/2
+      RUN_MIGRATIONS: "0"
+    command: ["pytest", "-v"]
+    depends_on:
+      db_test:
+        condition: service_healthy
+      redis_test:
+        condition: service_healthy
+    networks:
+      - test_net
+
+networks:
+  test_net:
+    driver: bridge
+    internal: true
