@@ -8,6 +8,8 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
@@ -28,12 +30,14 @@ import {
   replayExecutionFromNode,
   retryExecution,
 } from "@/services/executionService";
+import { diagnoseExecutionWithAI } from "@/services/intelligenceService";
 import {
   deleteWorkflowSchedule,
   fetchOrganizationSchedules,
   updateWorkflowSchedule,
 } from "@/services/workflowService";
 import type { DeadLetterStatus, ExecutionStatus } from "@/types/execution";
+import type { CopilotDiagnoseResponse } from "@/types/intelligence";
 
 type ExecutionsTab = "executions" | "schedules" | "dlq";
 
@@ -71,8 +75,23 @@ export function ExecutionsPage() {
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | null>(null);
   const [replayNodeId, setReplayNodeId] = useState<string | null>(null);
   const [overrideJson, setOverrideJson] = useState("");
+  const [diagnosisResult, setDiagnosisResult] = useState<CopilotDiagnoseResponse | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const diagnoseMutation = useMutation({
+    mutationFn: (payload: { execution_id?: string; dlq_event_id?: string }) =>
+      diagnoseExecutionWithAI(activeOrgId!, payload),
+    onSuccess: (res) => {
+      setActionError(null);
+      setDiagnosisResult(res);
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof ApiError ? err.message : "No se pudo ejecutar AI Debugger sobre el fallo.",
+      );
+    },
+  });
 
   const listQuery = useQuery({
     queryKey: ["organizations", activeOrgId, "executions", statusFilter],
@@ -248,7 +267,10 @@ export function ExecutionsPage() {
           type="button"
           role="tab"
           aria-selected={activeTab === "executions"}
-          onClick={() => setActiveTab("executions")}
+          onClick={() => {
+            setActiveTab("executions");
+            setDiagnosisResult(null);
+          }}
           className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
             activeTab === "executions"
               ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-500/40"
@@ -276,7 +298,10 @@ export function ExecutionsPage() {
           type="button"
           role="tab"
           aria-selected={activeTab === "dlq"}
-          onClick={() => setActiveTab("dlq")}
+          onClick={() => {
+            setActiveTab("dlq");
+            setDiagnosisResult(null);
+          }}
           className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
             activeTab === "dlq"
               ? "bg-orange-500/15 text-orange-200 ring-1 ring-orange-500/40"
@@ -358,6 +383,7 @@ export function ExecutionsPage() {
                             onClick={() => {
                               setSelectedExecutionId(exec.id);
                               setReplayNodeId(null);
+                              setDiagnosisResult(null);
                             }}
                             className={`w-full px-4 py-3.5 text-left transition ${
                               isSelected ? "bg-orange-500/10" : "hover:bg-white/[0.07]/40"
@@ -440,17 +466,111 @@ export function ExecutionsPage() {
                             </Button>
                           )}
                           {selectedDetail.status === "failed" && (
-                            <Button
-                              variant="secondary"
-                              onClick={() => retryMutation.mutate(selectedDetail.id)}
-                              loading={retryMutation.isPending}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Reintentar
-                            </Button>
+                            <>
+                              <Button
+                                variant="secondary"
+                                onClick={() =>
+                                  diagnoseMutation.mutate({ execution_id: selectedDetail.id })
+                                }
+                                loading={diagnoseMutation.isPending}
+                              >
+                                <Sparkles className="h-3.5 w-3.5" />
+                                Diagnosticar con IA
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                onClick={() => retryMutation.mutate(selectedDetail.id)}
+                                loading={retryMutation.isPending}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Reintentar
+                              </Button>
+                            </>
                           )}
                         </div>
                       </div>
+
+                      {diagnosisResult &&
+                        diagnosisResult.source === "execution" &&
+                        diagnosisResult.target_id === selectedDetail.id && (
+                          <div className="space-y-2.5 rounded-lg border border-orange-500/30 bg-orange-500/5 p-3.5 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <Sparkles className="h-4 w-4 text-orange-400" />
+                                <span className="font-semibold text-white">
+                                  AI Debugger: {diagnosisResult.diagnosis.root_cause}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-200">
+                                  <ShieldCheck className="h-3 w-3" />
+                                  PII Vault activo (
+                                  {Object.values(
+                                    diagnosisResult.usage.pii_entities_protected ?? {},
+                                  ).reduce((acc, n) => acc + n, 0)}{" "}
+                                  entidades)
+                                </span>
+                                <StatusBadge
+                                  status={
+                                    diagnosisResult.diagnosis.severity === "critical" ||
+                                    diagnosisResult.diagnosis.severity === "high"
+                                      ? "error"
+                                      : "degraded"
+                                  }
+                                  label={diagnosisResult.diagnosis.severity}
+                                />
+                              </div>
+                            </div>
+                            <p className="text-zinc-300">{diagnosisResult.diagnosis.explanation}</p>
+                            {diagnosisResult.diagnosis.recommended_actions.length > 0 && (
+                              <ul className="list-disc space-y-0.5 pl-4 text-zinc-400">
+                                {diagnosisResult.diagnosis.recommended_actions.map((action) => (
+                                  <li key={action}>{action}</li>
+                                ))}
+                              </ul>
+                            )}
+                            {(Object.keys(diagnosisResult.diagnosis.suggested_override_context)
+                              .length > 0 ||
+                              diagnosisResult.diagnosis.suggested_replay_node_id) && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <span className="text-[11px] text-zinc-400">
+                                  Nodo sugerido:{" "}
+                                  <code className="text-orange-200">
+                                    {diagnosisResult.diagnosis.suggested_replay_node_id ??
+                                      selectedDetail.node_executions[0]?.node_id ??
+                                      "trigger"}
+                                  </code>
+                                </span>
+                                <Button
+                                  onClick={() => {
+                                    const fallbackNode =
+                                      selectedDetail.node_executions.find(
+                                        (n) => n.status === "failed",
+                                      )?.node_id ??
+                                      selectedDetail.node_executions[0]?.node_id ??
+                                      null;
+                                    const targetNode =
+                                      diagnosisResult.diagnosis.suggested_replay_node_id ??
+                                      fallbackNode;
+                                    if (targetNode) {
+                                      setReplayNodeId(targetNode);
+                                    }
+                                    setOverrideJson(
+                                      JSON.stringify(
+                                        diagnosisResult.diagnosis.suggested_override_context,
+                                        null,
+                                        2,
+                                      ),
+                                    );
+                                  }}
+                                >
+                                  <Play className="h-3 w-3" />
+                                  Cargar fix en Replay
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        )}
 
                       <ul className="space-y-2.5">
                         {selectedDetail.node_executions.map((node) => {
@@ -662,6 +782,14 @@ export function ExecutionsPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <StatusBadge status={mapDlqBadgeStatus(ev.status)} label={ev.status} />
+                        <Button
+                          variant="secondary"
+                          onClick={() => diagnoseMutation.mutate({ dlq_event_id: ev.id })}
+                          loading={diagnoseMutation.isPending}
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Diagnosticar con IA
+                        </Button>
                         {ev.status === "pending" && (
                           <>
                             <Button
@@ -683,6 +811,22 @@ export function ExecutionsPage() {
                         )}
                       </div>
                     </div>
+                    {diagnosisResult &&
+                      diagnosisResult.source === "dlq" &&
+                      diagnosisResult.target_id === ev.id && (
+                        <div className="mt-3 space-y-2 rounded-lg border border-orange-500/30 bg-orange-500/5 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-white">
+                              AI Debugger: {diagnosisResult.diagnosis.root_cause}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-200">
+                              <ShieldCheck className="h-3 w-3" />
+                              PII Vault activo
+                            </span>
+                          </div>
+                          <p className="text-zinc-300">{diagnosisResult.diagnosis.explanation}</p>
+                        </div>
+                      )}
                   </li>
                 ))}
               </ul>

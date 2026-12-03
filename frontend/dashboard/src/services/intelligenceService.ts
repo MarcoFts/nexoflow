@@ -8,6 +8,8 @@ import type {
   AITaskType,
   AIUsageLogItem,
   AIUsageSummary,
+  CopilotDiagnoseResponse,
+  CopilotGenerateWorkflowResponse,
   PIIProtectionMode,
   PromptTemplateItem,
 } from "@/types/intelligence";
@@ -161,4 +163,45 @@ export function deleteAIRoutingPolicy(orgId: string, policyId: string): Promise<
   return apiRequest<void>(`/organizations/${orgId}/intelligence/routing-policies/${policyId}/`, {
     method: "DELETE",
   });
+}
+
+/**
+ * Genera un borrador DAG validado y tests sandbox sugeridos usando AI Flow Copilot.
+ */
+export function generateWorkflowWithCopilot(
+  orgId: string,
+  payload: {
+    prompt: string;
+    provider_id?: string | null;
+    pii_protection_mode?: PIIProtectionMode | null;
+  },
+): Promise<CopilotGenerateWorkflowResponse> {
+  return apiRequest<CopilotGenerateWorkflowResponse>(
+    `/organizations/${orgId}/intelligence/copilot/generate-workflow/`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+/**
+ * Diagnostica una ejecución fallida o evento DLQ mediante AI Debugger protegido con PII Vault.
+ */
+export function diagnoseExecutionWithAI(
+  orgId: string,
+  payload: {
+    execution_id?: string;
+    dlq_event_id?: string;
+    provider_id?: string | null;
+    pii_protection_mode?: "vault_reversible" | "mask_irreversible" | null;
+  },
+): Promise<CopilotDiagnoseResponse> {
+  return apiRequest<CopilotDiagnoseResponse>(
+    `/organizations/${orgId}/intelligence/copilot/diagnose/`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
 }
