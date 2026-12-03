@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, BarChart3, CheckCircle2, Clock, RefreshCw, Sparkles } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
@@ -46,8 +46,8 @@ export function AnalyticsPage() {
                 onClick={() => setDays(opt)}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                   days === opt
-                    ? "border-indigo-500/50 bg-indigo-500/15 text-indigo-200"
-                    : "border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                    ? "border-orange-500/50 bg-orange-500/15 text-orange-200"
+                    : "border-white/[0.08] bg-[#121215] text-zinc-400 hover:border-white/15 hover:text-zinc-200"
                 }`}
               >
                 {opt}d
@@ -109,7 +109,7 @@ export function AnalyticsPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+                <BarChart3 className="h-4 w-4 text-orange-400" aria-hidden="true" />
                 Tendencia diaria de ejecuciones
               </CardTitle>
               <CardDescription>
@@ -132,16 +132,16 @@ export function AnalyticsPage() {
                         key={point.date}
                         className="grid items-center gap-3 text-xs sm:grid-cols-6"
                       >
-                        <span className="font-mono text-slate-400">{point.date}</span>
+                        <span className="font-mono text-zinc-400">{point.date}</span>
                         <div className="sm:col-span-4">
-                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                             <div
-                              className="h-full rounded-full bg-indigo-500"
+                              className="h-full rounded-full bg-orange-500"
                               style={{ width: `${widthPct}%` }}
                             />
                           </div>
                         </div>
-                        <span className="text-right text-slate-300">
+                        <span className="text-right text-zinc-300">
                           {point.completed}/{point.total} OK ({point.avg_duration_ms} ms)
                         </span>
                       </div>
@@ -161,13 +161,13 @@ export function AnalyticsPage() {
               </CardHeader>
               <CardContent>
                 {report.node_performance.length === 0 ? (
-                  <p className="text-xs text-slate-400">Sin nodos ejecutados en el período.</p>
+                  <p className="text-xs text-zinc-400">Sin nodos ejecutados en el período.</p>
                 ) : (
                   <ul className="divide-y divide-slate-800 text-xs">
                     {report.node_performance.map((row) => (
                       <li key={row.node_type} className="flex items-center justify-between py-2.5">
                         <span className="font-semibold text-white">{row.node_type}</span>
-                        <span className="text-slate-300">
+                        <span className="text-zinc-300">
                           {row.runs} corridas · {row.avg_duration_ms} ms media (máx{" "}
                           {row.max_duration_ms} ms)
                         </span>
@@ -185,7 +185,7 @@ export function AnalyticsPage() {
               </CardHeader>
               <CardContent>
                 {report.top_workflows.length === 0 ? (
-                  <p className="text-xs text-slate-400">Sin workflows ejecutados en el período.</p>
+                  <p className="text-xs text-zinc-400">Sin workflows ejecutados en el período.</p>
                 ) : (
                   <ul className="divide-y divide-slate-800 text-xs">
                     {report.top_workflows.map((wf) => (
@@ -194,7 +194,7 @@ export function AnalyticsPage() {
                         className="flex items-center justify-between py-2.5"
                       >
                         <span className="font-semibold text-white">{wf.workflow_name}</span>
-                        <span className="text-slate-300">
+                        <span className="text-zinc-300">
                           {wf.runs} ejecuciones · {wf.completed} OK / {wf.failed} fallidas
                         </span>
                       </li>

@@ -78,3 +78,19 @@ export interface WorkflowValidationResult {
   warnings: string[];
   topological_order: string[];
 }
+
+export interface WorkflowScheduleRecord {
+  id: string;
+  workflow_id: string;
+  workflow_name: string;
+  name: string;
+  cron_expression: string;
+  timezone_name: string;
+  trigger_payload: Record<string, unknown>;
+  is_active: boolean;
+  next_run_at: string;
+  last_run_at: string | null;
+  last_execution_id: string | null;
+  created_at: string;
+  updated_at: string;
+}

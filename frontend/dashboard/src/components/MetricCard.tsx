@@ -9,31 +9,28 @@ interface MetricCardProps {
 }
 
 const ACCENT_MAP = {
-  indigo: "bg-indigo-500/10 text-indigo-400 ring-indigo-500/20",
-  emerald: "bg-emerald-500/10 text-emerald-400 ring-emerald-500/20",
-  amber: "bg-amber-500/10 text-amber-400 ring-amber-500/20",
-  rose: "bg-rose-500/10 text-rose-400 ring-rose-500/20",
+  indigo: "text-orange-400",
+  emerald: "text-emerald-400",
+  amber: "text-amber-400",
+  rose: "text-red-400",
 };
 
 /**
- * Tarjeta KPI estandarizada para métricas operativas del Dashboard.
+ * Tarjeta KPI de alta densidad para métricas operativas del Dashboard.
  */
 export function MetricCard({ title, value, subtitle, icon, accent = "indigo" }: MetricCardProps) {
   return (
-    <article className="rounded-xl border border-slate-800/90 bg-slate-900/60 p-5 transition hover:border-slate-700/80">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-slate-400">{title}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-white">{value}</p>
-        </div>
-        <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ${ACCENT_MAP[accent]}`}
-          aria-hidden="true"
-        >
+    <article className="rounded-lg border border-white/[0.08] bg-[#121215] p-5 transition hover:border-white/[0.14]">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-zinc-400">{title}</p>
+        <span className={`${ACCENT_MAP[accent]} opacity-90`} aria-hidden="true">
           {icon}
-        </div>
+        </span>
       </div>
-      <p className="mt-3 text-xs text-slate-500">{subtitle}</p>
+      <p className="nf-tabular mt-2.5 font-mono text-2xl font-semibold tracking-tight text-white">
+        {value}
+      </p>
+      <p className="mt-2 text-xs text-zinc-500">{subtitle}</p>
     </article>
   );
 }

@@ -12,10 +12,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.06] pb-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
-        <p className="mt-1 text-sm text-slate-400">{description}</p>
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-white">
+          {title}
+        </h1>
+        <p className="mt-1 text-sm text-zinc-400">{description}</p>
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
@@ -30,11 +32,11 @@ export function LoadingSkeleton({ label = "Cargando información..." }: { label?
         {[1, 2, 3, 4].map((item) => (
           <div
             key={item}
-            className="h-28 animate-pulse rounded-xl border border-slate-800 bg-slate-900/50"
+            className="h-28 animate-pulse rounded-lg border border-white/[0.06] bg-[#121215]"
           />
         ))}
       </div>
-      <div className="h-48 animate-pulse rounded-xl border border-slate-800 bg-slate-900/40" />
+      <div className="h-48 animate-pulse rounded-lg border border-white/[0.06] bg-[#121215]" />
     </div>
   );
 }
@@ -51,13 +53,13 @@ export function ErrorAlert({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-5"
+      className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-red-500/25 bg-red-500/10 p-4"
     >
-      <div className="flex items-center gap-3 text-rose-200">
-        <AlertTriangle className="h-5 w-5 shrink-0 text-rose-400" aria-hidden="true" />
+      <div className="flex items-center gap-3 text-red-200">
+        <AlertTriangle className="h-5 w-5 shrink-0 text-red-400" aria-hidden="true" />
         <div>
           <p className="text-sm font-medium">{title}</p>
-          <p className="text-xs text-rose-300/80">{message}</p>
+          <p className="text-xs text-red-300/80">{message}</p>
         </div>
       </div>
       {onRetry && (
@@ -82,12 +84,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/30 px-6 py-10 text-center">
-      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-800/80 text-slate-400">
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-white/10 bg-[#121215]/60 px-6 py-10 text-center">
+      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#18181C] text-zinc-400">
         {icon}
       </div>
-      <p className="text-sm font-medium text-slate-200">{title}</p>
-      <p className="mt-1 max-w-md text-xs text-slate-400">{description}</p>
+      <p className="text-sm font-medium text-zinc-200">{title}</p>
+      <p className="mt-1 max-w-md text-xs text-zinc-400">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

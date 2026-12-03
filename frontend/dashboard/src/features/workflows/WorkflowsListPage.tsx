@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GitBranch, Plus, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router";
@@ -119,7 +119,7 @@ export function WorkflowsListPage() {
 
       <div className="relative max-w-sm">
         <Search
-          className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
+          className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500"
           aria-hidden="true"
         />
         <input
@@ -128,7 +128,7 @@ export function WorkflowsListPage() {
           placeholder="Buscar workflows..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg border border-slate-800 bg-slate-900 py-2 pr-3 pl-9 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+          className="w-full rounded-lg border border-white/[0.08] bg-[#121215] py-2 pr-3 pl-9 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
         />
       </div>
 
@@ -155,19 +155,19 @@ export function WorkflowsListPage() {
             <Link
               key={wf.id}
               to={`/workflows/${wf.id}`}
-              className="group rounded-xl border border-slate-800 bg-slate-900/60 p-5 transition hover:border-indigo-500/50 hover:bg-slate-900"
+              className="group rounded-xl border border-white/[0.08] bg-[#121215]/60 p-5 transition hover:border-orange-500/50 hover:bg-[#121215]"
             >
               <div className="flex items-start justify-between gap-2">
-                <h2 className="font-semibold text-white group-hover:text-indigo-300">{wf.name}</h2>
+                <h2 className="font-semibold text-white group-hover:text-orange-300">{wf.name}</h2>
                 <StatusBadge
                   status={wf.status === "active" ? "ok" : "loading"}
                   label={`v${wf.current_version_number} · ${wf.status}`}
                 />
               </div>
-              <p className="mt-2 line-clamp-2 text-xs text-slate-400">
+              <p className="mt-2 line-clamp-2 text-xs text-zinc-400">
                 {wf.description || "Sin descripción"}
               </p>
-              <p className="mt-4 text-[11px] text-slate-500">
+              <p className="mt-4 text-[11px] text-zinc-500">
                 Actualizado: {new Date(wf.updated_at).toLocaleDateString("es-CL")}
               </p>
             </Link>

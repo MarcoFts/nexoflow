@@ -4,18 +4,32 @@ from django.urls import path
 
 from apps.execution.views import ExecuteWorkflowView
 from apps.workflows.views import (
+    OrganizationScheduleListView,
     WorkflowDetailView,
     WorkflowListCreateView,
     WorkflowNodeTypeListView,
+    WorkflowScheduleDetailView,
+    WorkflowScheduleListCreateView,
     WorkflowValidateView,
     WorkflowVersionListCreateView,
 )
 
 urlpatterns = [
     path("node-types/", WorkflowNodeTypeListView.as_view(), name="workflow-node-types"),
+    path("schedules/", OrganizationScheduleListView.as_view(), name="organization-schedules"),
     path("", WorkflowListCreateView.as_view(), name="workflow-list-create"),
     path("<uuid:workflow_id>/", WorkflowDetailView.as_view(), name="workflow-detail"),
     path("<uuid:workflow_id>/execute/", ExecuteWorkflowView.as_view(), name="workflow-execute"),
+    path(
+        "<uuid:workflow_id>/schedules/",
+        WorkflowScheduleListCreateView.as_view(),
+        name="workflow-schedules",
+    ),
+    path(
+        "<uuid:workflow_id>/schedules/<uuid:schedule_id>/",
+        WorkflowScheduleDetailView.as_view(),
+        name="workflow-schedule-detail",
+    ),
     path(
         "<uuid:workflow_id>/versions/",
         WorkflowVersionListCreateView.as_view(),

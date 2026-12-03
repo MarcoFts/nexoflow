@@ -10,10 +10,13 @@ from rest_framework.views import APIView
 
 from apps.core.tenancy import tenant_transaction
 from apps.organizations.permissions import HasOrganizationPermission
-from apps.workflows.models import Workflow
+from apps.workflows.models import Workflow, WorkflowSchedule
 from apps.workflows.node_schemas import NODE_TYPE_CATALOG
 from apps.workflows.serializers import (
     WorkflowCreateSerializer,
+    WorkflowScheduleCreateSerializer,
+    WorkflowScheduleSerializer,
+    WorkflowScheduleUpdateSerializer,
     WorkflowSerializer,
     WorkflowUpdateSerializer,
     WorkflowValidateSerializer,
@@ -23,8 +26,11 @@ from apps.workflows.serializers import (
 from apps.workflows.services import (
     archive_workflow,
     create_workflow,
+    create_workflow_schedule,
     create_workflow_version,
+    delete_workflow_schedule,
     update_workflow,
+    update_workflow_schedule,
 )
 from apps.workflows.validator import validate_workflow_definition
 
@@ -216,3 +222,117 @@ class WorkflowValidateView(APIView):
         serializer.is_valid(raise_exception=True)
         validation = validate_workflow_definition(serializer.validated_data["definition"])
         return Response(validation, status=status.HTTP_200_OK)
+
+
+class OrganizationScheduleListView(APIView):
+    """Lista todas las programaciones cron activas o pausadas de la organización."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:read"
+
+    @extend_schema(summary="Listar programaciones cron de la organización", tags=["Workflows"])
+    def get(self, request: Request, org_id) -> Response:
+        """Retorna todas las programaciones cron dentro de contexto RLS."""
+        with tenant_transaction(request.organization.id):
+            qs = (
+                WorkflowSchedule.objects.for_organization(request.organization.id)
+                .select_related("workflow")
+                .order_by("next_run_at", "-created_at")
+            )
+            data = WorkflowScheduleSerializer(list(qs), many=True).data
+        return Response({"schedules": data}, status=status.HTTP_200_OK)
+
+
+class WorkflowScheduleListCreateView(APIView):
+    """Lista y crea programaciones cron para un workflow específico."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+
+    def get_permissions(self):
+        """Exige workflows:write para crear y workflows:read para listar."""
+        if self.request.method == "POST":
+            self.required_permission = "workflows:write"
+        else:
+            self.required_permission = "workflows:read"
+        return super().get_permissions()
+
+    @extend_schema(summary="Listar programaciones del workflow", tags=["Workflows"])
+    def get(self, request: Request, org_id, workflow_id) -> Response:
+        """Lista las programaciones cron de un workflow."""
+        with tenant_transaction(request.organization.id):
+            workflow = _get_org_workflow(request, workflow_id)
+            schedules = list(workflow.schedules.select_related("workflow").all())
+            data = WorkflowScheduleSerializer(schedules, many=True).data
+        return Response({"schedules": data}, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        request=WorkflowScheduleCreateSerializer,
+        summary="Crear programación cron de workflow",
+        tags=["Workflows"],
+    )
+    def post(self, request: Request, org_id, workflow_id) -> Response:
+        """Crea una programación cron validada para el workflow."""
+        workflow = _get_org_workflow(request, workflow_id)
+        serializer = WorkflowScheduleCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        schedule = create_workflow_schedule(
+            organization=request.organization,
+            workflow=workflow,
+            actor=request.user,
+            **serializer.validated_data,
+        )
+        return Response(
+            {"schedule": WorkflowScheduleSerializer(schedule).data},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class WorkflowScheduleDetailView(APIView):
+    """Actualiza o elimina una programación cron específica de un workflow."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:write"
+
+    def _get_schedule(self, request: Request, workflow_id, schedule_id) -> WorkflowSchedule:
+        """Obtiene la programación verificando pertenencia al workflow y organización."""
+        schedule = (
+            WorkflowSchedule.objects.for_organization(request.organization.id)
+            .select_related("workflow")
+            .filter(workflow_id=workflow_id, id=schedule_id)
+            .first()
+        )
+        if schedule is None:
+            raise NotFound("Programación cron no encontrada en este workflow.")
+        return schedule
+
+    @extend_schema(
+        request=WorkflowScheduleUpdateSerializer,
+        summary="Actualizar programación cron",
+        tags=["Workflows"],
+    )
+    def patch(self, request: Request, org_id, workflow_id, schedule_id) -> Response:
+        """Actualiza expresión cron, zona horaria o estado activo."""
+        schedule = self._get_schedule(request, workflow_id, schedule_id)
+        serializer = WorkflowScheduleUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = update_workflow_schedule(
+            organization=request.organization,
+            schedule=schedule,
+            actor=request.user,
+            data=serializer.validated_data,
+        )
+        return Response(
+            {"schedule": WorkflowScheduleSerializer(updated).data},
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(summary="Eliminar programación cron", tags=["Workflows"])
+    def delete(self, request: Request, org_id, workflow_id, schedule_id) -> Response:
+        """Elimina la programación cron indicada."""
+        schedule = self._get_schedule(request, workflow_id, schedule_id)
+        delete_workflow_schedule(
+            organization=request.organization,
+            schedule=schedule,
+            actor=request.user,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)

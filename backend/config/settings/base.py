@@ -133,6 +133,12 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TIMEZONE = "UTC"
+CELERY_BEAT_SCHEDULE = {
+    "dispatch-due-workflow-schedules": {
+        "task": "workflows.dispatch_due_schedules",
+        "schedule": 30.0,
+    },
+}
 
 # Configuración de Django REST Framework y OpenAPI
 REST_FRAMEWORK = {

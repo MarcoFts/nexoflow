@@ -1,21 +1,40 @@
 @import "tailwindcss";
 
-/* Tokens visuales y estilos base de NexoFlow */
+/* Sistema de diseño Carbon & Signal Ember de NexoFlow */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --color-brand-600: #4f46e5;
-  --color-brand-500: #6366f1;
-  --color-brand-400: #818cf8;
-  --color-surface-900: #0f172a;
-  --color-surface-950: #020617;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-ember-500: #f97316;
+  --color-ember-600: #ea580c;
+  --color-carbon-950: #0b0b0d;
+  --color-carbon-900: #121215;
+  --color-carbon-850: #18181c;
 }
 
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200;
+    @apply bg-[#0B0B0D] font-sans text-zinc-100 antialiased selection:bg-orange-500/25 selection:text-orange-200;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-indigo-400;
+    @apply outline-2 outline-offset-2 outline-orange-500;
   }
+}
+
+.nf-dot-grid {
+  background-color: #0b0b0d;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.nf-tabular {
+  font-variant-numeric: tabular-nums;
 }

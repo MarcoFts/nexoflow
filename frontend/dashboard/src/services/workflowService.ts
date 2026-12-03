@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/apiClient";
 import type {
   NodeTypeCatalogItem,
   WorkflowGraphDefinition,
+  WorkflowScheduleRecord,
   WorkflowStatus,
   WorkflowSummary,
   WorkflowValidationResult,
@@ -113,6 +114,91 @@ export function validateWorkflowGraph(
     {
       method: "POST",
       body: JSON.stringify({ definition }),
+    },
+  );
+}
+
+/**
+ * Lista todas las programaciones cron de la organización.
+ */
+export function fetchOrganizationSchedules(
+  orgId: string,
+): Promise<{ schedules: WorkflowScheduleRecord[] }> {
+  return apiRequest<{ schedules: WorkflowScheduleRecord[] }>(
+    `/organizations/${orgId}/workflows/schedules/`,
+  );
+}
+
+/**
+ * Lista las programaciones cron de un workflow específico.
+ */
+export function fetchWorkflowSchedules(
+  orgId: string,
+  workflowId: string,
+): Promise<{ schedules: WorkflowScheduleRecord[] }> {
+  return apiRequest<{ schedules: WorkflowScheduleRecord[] }>(
+    `/organizations/${orgId}/workflows/${workflowId}/schedules/`,
+  );
+}
+
+/**
+ * Crea una nueva programación cron para un workflow.
+ */
+export function createWorkflowSchedule(
+  orgId: string,
+  workflowId: string,
+  payload: {
+    name: string;
+    cron_expression: string;
+    timezone_name: string;
+    trigger_payload?: Record<string, unknown>;
+    is_active?: boolean;
+  },
+): Promise<{ schedule: WorkflowScheduleRecord }> {
+  return apiRequest<{ schedule: WorkflowScheduleRecord }>(
+    `/organizations/${orgId}/workflows/${workflowId}/schedules/`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+/**
+ * Actualiza una programación cron existente (activar/pausar o cambiar expresión).
+ */
+export function updateWorkflowSchedule(
+  orgId: string,
+  workflowId: string,
+  scheduleId: string,
+  payload: {
+    name?: string;
+    cron_expression?: string;
+    timezone_name?: string;
+    is_active?: boolean;
+  },
+): Promise<{ schedule: WorkflowScheduleRecord }> {
+  return apiRequest<{ schedule: WorkflowScheduleRecord }>(
+    `/organizations/${orgId}/workflows/${workflowId}/schedules/${scheduleId}/`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+/**
+ * Elimina una programación cron de un workflow.
+ */
+export function deleteWorkflowSchedule(
+  orgId: string,
+  workflowId: string,
+  scheduleId: string,
+): Promise<void> {
+  return apiRequest<void>(
+    `/organizations/${orgId}/workflows/${workflowId}/schedules/${scheduleId}/`,
+    {
+      method: "DELETE",
     },
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addEdge,
@@ -12,22 +12,40 @@ import {
   type Edge,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowLeft, CheckCircle2, Play, Plus, Rocket, Save, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  CheckCircle2,
+  Play,
+  Plus,
+  Radio,
+  Rocket,
+  Save,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/components/Button";
 import { ErrorAlert, LoadingSkeleton } from "@/components/FeedbackStates";
+import { Input } from "@/components/Input";
 import { StatusBadge } from "@/components/StatusBadge";
 import { NodeInspectorPanel } from "@/features/workflows/NodeInspectorPanel";
 import { WorkflowNodeCard, type WorkflowFlowNode } from "@/features/workflows/WorkflowNodeCard";
+import { useExecutionStream } from "@/hooks/useExecutionStream";
 import { ApiError } from "@/lib/apiClient";
 import { executeWorkflow } from "@/services/executionService";
 import {
+  createWorkflowSchedule,
+  deleteWorkflowSchedule,
   fetchNodeTypeCatalog,
   fetchWorkflowDetail,
+  fetchWorkflowSchedules,
   fetchWorkflowVersions,
   saveWorkflowVersion,
   updateWorkflow,
+  updateWorkflowSchedule,
   validateWorkflowGraph,
 } from "@/services/workflowService";
 import type {
@@ -120,8 +138,63 @@ function FlowBuilderCanvas({
   const [changelog, setChangelog] = useState("");
   const [validationResult, setValidationResult] = useState<WorkflowValidationResult | null>(null);
   const [executionMessage, setExecutionMessage] = useState<string | null>(null);
+  const [liveExecutionId, setLiveExecutionId] = useState<string | null>(null);
+  const [schedulePanelOpen, setSchedulePanelOpen] = useState(false);
+  const [schedName, setSchedName] = useState("");
+  const [schedCron, setSchedCron] = useState("*/15 * * * *");
+  const [schedTz, setSchedTz] = useState("America/Santiago");
   const [actionError, setActionError] = useState<string | null>(null);
   const seqRef = useRef(initialElements.nodes.length + initialElements.edges.length + 1);
+
+  const {
+    nodeStates,
+    executionStatus: liveStatus,
+    isStreaming,
+  } = useExecutionStream(orgId, liveExecutionId);
+
+  const schedulesQuery = useQuery({
+    queryKey: ["organizations", orgId, "workflows", workflow.id, "schedules"],
+    queryFn: () => fetchWorkflowSchedules(orgId, workflow.id),
+    enabled: schedulePanelOpen,
+  });
+
+  const createScheduleMutation = useMutation({
+    mutationFn: () =>
+      createWorkflowSchedule(orgId, workflow.id, {
+        name: schedName.trim(),
+        cron_expression: schedCron.trim(),
+        timezone_name: schedTz.trim() || "UTC",
+      }),
+    onSuccess: async () => {
+      setActionError(null);
+      setSchedName("");
+      await queryClient.invalidateQueries({
+        queryKey: ["organizations", orgId, "workflows"],
+      });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "No se pudo crear la programación.");
+    },
+  });
+
+  const toggleScheduleMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      updateWorkflowSchedule(orgId, workflow.id, id, { is_active: isActive }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["organizations", orgId, "workflows"],
+      });
+    },
+  });
+
+  const deleteScheduleMutation = useMutation({
+    mutationFn: (id: string) => deleteWorkflowSchedule(orgId, workflow.id, id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["organizations", orgId, "workflows"],
+      });
+    },
+  });
 
   const validateMutation = useMutation({
     mutationFn: () =>
@@ -172,6 +245,7 @@ function FlowBuilderCanvas({
     mutationFn: () => executeWorkflow(orgId, workflow.id, {}),
     onSuccess: async (res) => {
       setActionError(null);
+      setLiveExecutionId(res.execution.id);
       setExecutionMessage(`Ejecución ${res.execution.id} iniciada (${res.execution.status}).`);
       await queryClient.invalidateQueries({
         queryKey: ["organizations", orgId, "executions"],
@@ -230,13 +304,25 @@ function FlowBuilderCanvas({
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
 
+  const nodesWithLiveState = useMemo(
+    () =>
+      nodes.map((node) => ({
+        ...node,
+        data: {
+          ...node.data,
+          liveState: nodeStates[node.id],
+        },
+      })),
+    [nodes, nodeStates],
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121215]/70 px-4 py-3">
         <div className="flex items-center gap-3">
           <Link
             to="/workflows"
-            className="rounded-lg border border-slate-800 p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="rounded-lg border border-white/[0.08] p-2 text-zinc-300 hover:bg-white/[0.07] hover:text-white"
             aria-label="Volver a workflows"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -249,7 +335,7 @@ function FlowBuilderCanvas({
                 label={`v${workflow.current_version_number} · ${workflow.status}`}
               />
             </div>
-            <p className="text-xs text-slate-400">{workflow.description || workflow.slug}</p>
+            <p className="text-xs text-zinc-400">{workflow.description || workflow.slug}</p>
           </div>
         </div>
 
@@ -259,7 +345,7 @@ function FlowBuilderCanvas({
             placeholder="Nota de versión..."
             value={changelog}
             onChange={(e) => setChangelog(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+            className="rounded-lg border border-white/[0.08] bg-[#0B0B0D] px-3 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500"
           />
           <Button
             variant="secondary"
@@ -283,6 +369,10 @@ function FlowBuilderCanvas({
             <Play className="h-4 w-4" />
             {workflow.status === "active" ? "Pasar a borrador" : "Activar"}
           </Button>
+          <Button variant="secondary" onClick={() => setSchedulePanelOpen((open) => !open)}>
+            <CalendarClock className="h-4 w-4" />
+            Programar (Cron)
+          </Button>
           <Button
             variant="secondary"
             onClick={() => executeMutation.mutate()}
@@ -298,12 +388,101 @@ function FlowBuilderCanvas({
       {executionMessage && (
         <div
           aria-live="polite"
-          className="flex items-center justify-between rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-2.5 text-xs text-indigo-200"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/30 bg-orange-500/10 px-4 py-2.5 text-xs text-orange-200"
         >
-          <span>{executionMessage}</span>
+          <span className="flex items-center gap-2">
+            <Radio
+              className={`h-3.5 w-3.5 ${isStreaming ? "animate-pulse text-orange-400" : ""}`}
+            />
+            {executionMessage}
+            {liveStatus && <strong className="uppercase">· Live: {liveStatus}</strong>}
+          </span>
           <Link to="/executions" className="font-semibold underline hover:text-white">
             Ver en Execution Center
           </Link>
+        </div>
+      )}
+
+      {schedulePanelOpen && (
+        <div className="rounded-xl border border-white/[0.08] bg-[#121215]/90 p-4 text-xs">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-white">Programaciones Cron</h2>
+              <p className="text-zinc-400">
+                Dispara este workflow automáticamente en su zona horaria (solo cuando esté activo).
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Cerrar panel cron"
+              onClick={() => setSchedulePanelOpen(false)}
+              className="rounded-md p-1 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-4">
+            <Input
+              label="Nombre"
+              placeholder="Cierre diario"
+              value={schedName}
+              onChange={(e) => setSchedName(e.target.value)}
+            />
+            <Input
+              label="Expresión Cron (5 campos)"
+              placeholder="*/15 * * * *"
+              value={schedCron}
+              onChange={(e) => setSchedCron(e.target.value)}
+            />
+            <Input
+              label="Zona horaria (IANA)"
+              placeholder="America/Santiago"
+              value={schedTz}
+              onChange={(e) => setSchedTz(e.target.value)}
+            />
+            <div className="flex items-end">
+              <Button
+                onClick={() => createScheduleMutation.mutate()}
+                loading={createScheduleMutation.isPending}
+                disabled={!schedName.trim() || !schedCron.trim()}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Agregar Cron
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-3 space-y-2">
+            {(schedulesQuery.data?.schedules ?? []).map((sched) => (
+              <div
+                key={sched.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 px-3 py-2"
+              >
+                <div>
+                  <span className="font-medium text-white">{sched.name}</span>{" "}
+                  <span className="font-mono text-orange-300">{sched.cron_expression}</span>{" "}
+                  <span className="text-zinc-400">({sched.timezone_name})</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      toggleScheduleMutation.mutate({ id: sched.id, isActive: !sched.is_active })
+                    }
+                  >
+                    {sched.is_active ? "Pausar" : "Activar"}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    aria-label={`Eliminar cron ${sched.name}`}
+                    onClick={() => deleteScheduleMutation.mutate(sched.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -333,8 +512,8 @@ function FlowBuilderCanvas({
       )}
 
       <div className="grid gap-4 lg:grid-cols-[220px_1fr_300px]" style={{ minHeight: "560px" }}>
-        <aside className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-          <p className="mb-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+        <aside className="rounded-xl border border-white/[0.08] bg-[#121215]/70 p-3">
+          <p className="mb-2 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
             Nodos ({nodeCatalog.length})
           </p>
           <div className="space-y-1.5">
@@ -343,18 +522,18 @@ function FlowBuilderCanvas({
                 key={item.type}
                 type="button"
                 onClick={() => handleAddNode(item)}
-                className="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-2.5 py-2 text-left text-xs text-slate-200 transition hover:border-indigo-500/50 hover:bg-slate-800"
+                className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 px-2.5 py-2 text-left text-xs text-zinc-200 transition hover:border-orange-500/50 hover:bg-white/[0.07]"
               >
                 <span>{item.label}</span>
-                <Plus className="h-3.5 w-3.5 text-indigo-400" />
+                <Plus className="h-3.5 w-3.5 text-orange-400" />
               </button>
             ))}
           </div>
         </aside>
 
-        <div className="h-[560px] overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+        <div className="h-[560px] overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B0B0D]">
           <ReactFlow
-            nodes={nodes}
+            nodes={nodesWithLiveState}
             edges={edges}
             nodeTypes={NODE_TYPES}
             onNodesChange={onNodesChange}

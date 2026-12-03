@@ -109,6 +109,41 @@ services:
           cpus: "1.0"
           memory: 1024M
 
+  celery_beat:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backend/Dockerfile
+      target: prod
+    init: true
+    restart: unless-stopped
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/2
+      NEXOFLOW_ACTIVE_KEY_ID: ${NEXOFLOW_ACTIVE_KEY_ID}
+      NEXOFLOW_ENCRYPTION_KEYS_JSON: ${NEXOFLOW_ENCRYPTION_KEYS_JSON}
+      RUN_MIGRATIONS: "0"
+    command: ["celery", "-A", "config", "beat", "--loglevel=info"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
   frontend:
     build:
       context: .

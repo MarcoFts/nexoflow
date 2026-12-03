@@ -1,11 +1,20 @@
-import { apiRequest, setAccessToken } from "@/lib/apiClient";
+import {
+  apiRequest,
+  ensureCsrfToken,
+  refreshSessionSingleFlight,
+  setAccessToken,
+  setCsrfToken,
+  type RefreshResult,
+} from "@/lib/apiClient";
 import type { LoginResponse, MeResponse, UserProfile, UserSession } from "@/types/auth";
 
 /**
  * Inicializa la cookie CSRF para peticiones mutantes basadas en cookie.
  */
-export function initCsrf(): Promise<{ csrfToken: string }> {
-  return apiRequest<{ csrfToken: string }>("/auth/csrf/");
+export async function initCsrf(): Promise<{ csrfToken: string }> {
+  const data = await apiRequest<{ csrfToken: string }>("/auth/csrf/");
+  setCsrfToken(data.csrfToken);
+  return data;
 }
 
 /**
@@ -35,15 +44,10 @@ export function register(payload: {
 }
 
 /**
- * Renueva el access_token utilizando la cookie HttpOnly y CSRF.
+ * Renueva el access_token utilizando la cookie HttpOnly y CSRF en vuelo único.
  */
-export async function refreshAccessToken(): Promise<{ access_token: string; session_id: string }> {
-  const data = await apiRequest<{ access_token: string; session_id: string }>("/auth/refresh/", {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
-  setAccessToken(data.access_token);
-  return data;
+export function refreshAccessToken(): Promise<RefreshResult> {
+  return refreshSessionSingleFlight();
 }
 
 /**
@@ -51,6 +55,7 @@ export async function refreshAccessToken(): Promise<{ access_token: string; sess
  */
 export async function logout(): Promise<void> {
   try {
+    await ensureCsrfToken();
     await apiRequest<{ detail: string }>("/auth/logout/", {
       method: "POST",
       body: JSON.stringify({}),
@@ -64,6 +69,7 @@ export async function logout(): Promise<void> {
  * Revoca todas las sesiones activas del usuario autenticado.
  */
 export async function logoutAll(): Promise<{ revoked_sessions: number }> {
+  await ensureCsrfToken();
   const data = await apiRequest<{ revoked_sessions: number }>("/auth/logout-all/", {
     method: "POST",
     body: JSON.stringify({}),

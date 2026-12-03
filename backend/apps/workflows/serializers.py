@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from apps.workflows.models import Workflow, WorkflowStatus, WorkflowVersion
+from apps.workflows.models import Workflow, WorkflowSchedule, WorkflowStatus, WorkflowVersion
 
 
 class WorkflowVersionSerializer(serializers.ModelSerializer):
@@ -76,3 +76,57 @@ class WorkflowValidateSerializer(serializers.Serializer):
     """Valida una definición de grafo enviada para verificación previa."""
 
     definition = serializers.JSONField()
+
+
+class WorkflowScheduleSerializer(serializers.ModelSerializer):
+    """Serializa una programación cron multi-tenant de workflow."""
+
+    workflow_name = serializers.CharField(source="workflow.name", read_only=True)
+
+    class Meta:
+        model = WorkflowSchedule
+        fields = [
+            "id",
+            "workflow_id",
+            "workflow_name",
+            "name",
+            "cron_expression",
+            "timezone_name",
+            "trigger_payload",
+            "is_active",
+            "next_run_at",
+            "last_run_at",
+            "last_execution_id",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "workflow_id",
+            "workflow_name",
+            "next_run_at",
+            "last_run_at",
+            "last_execution_id",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class WorkflowScheduleCreateSerializer(serializers.Serializer):
+    """Valida la creación de una programación cron."""
+
+    name = serializers.CharField(min_length=2, max_length=120)
+    cron_expression = serializers.CharField(max_length=100)
+    timezone_name = serializers.CharField(max_length=64, required=False, default="UTC")
+    trigger_payload = serializers.JSONField(required=False, default=dict)
+    is_active = serializers.BooleanField(required=False, default=True)
+
+
+class WorkflowScheduleUpdateSerializer(serializers.Serializer):
+    """Valida la actualización parcial de una programación cron."""
+
+    name = serializers.CharField(min_length=2, max_length=120, required=False)
+    cron_expression = serializers.CharField(max_length=100, required=False)
+    timezone_name = serializers.CharField(max_length=64, required=False)
+    trigger_payload = serializers.JSONField(required=False)
+    is_active = serializers.BooleanField(required=False)
