@@ -18,15 +18,48 @@ export async function initCsrf(): Promise<{ csrfToken: string }> {
 }
 
 /**
- * Inicia sesión y guarda el access_token JWT únicamente en memoria.
+ * Inicia sesión y guarda el access_token JWT únicamente en memoria si no requiere MFA.
  */
 export async function login(payload: { email: string; password: string }): Promise<LoginResponse> {
   const data = await apiRequest<LoginResponse>("/auth/login/", {
     method: "POST",
     body: JSON.stringify(payload),
   });
-  setAccessToken(data.access_token);
+  if (!data.mfa_required && data.access_token) {
+    setAccessToken(data.access_token);
+  }
   return data;
+}
+
+/**
+ * Completa la fase 2 del login verificando el segundo factor MFA.
+ */
+export async function verifyMfaLogin(payload: {
+  mfa_challenge_token: string;
+  code?: string;
+  recovery_code?: string;
+}): Promise<LoginResponse> {
+  const data = await apiRequest<LoginResponse>("/auth/mfa/verify/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (data.access_token) {
+    setAccessToken(data.access_token);
+  }
+  return data;
+}
+
+/**
+ * Inicia flujo SSO OIDC para una organización por slug.
+ */
+export function startSsoOidc(payload: {
+  organization_slug: string;
+  redirect_uri: string;
+}): Promise<{ authorization_url: string; state: string; provider_id: string }> {
+  return apiRequest("/auth/sso/oidc/start/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 /**

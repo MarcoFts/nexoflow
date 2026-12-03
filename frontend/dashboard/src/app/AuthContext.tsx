@@ -20,7 +20,11 @@ interface AuthContextValue {
   activeOrgId: string | null;
   activeOrganization: UserOrganizationSummary | null;
   setActiveOrgId: (orgId: string) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (
+    email: string,
+    password: string,
+  ) => Promise<{ mfaRequired: boolean; challengeToken?: string; methods?: string[] }>;
+  completeMfaLogin?: (challengeToken: string, code: string, useRecovery?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -115,7 +119,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      await authService.login({ email, password });
+      const result = await authService.login({ email, password });
+      if (result.mfa_required && result.mfa_challenge_token) {
+        return {
+          mfaRequired: true,
+          challengeToken: result.mfa_challenge_token,
+          methods: result.methods ?? ["totp"],
+        };
+      }
+      await syncProfile();
+      return { mfaRequired: false };
+    },
+    [syncProfile],
+  );
+
+  const completeMfaLogin = useCallback(
+    async (challengeToken: string, code: string, useRecovery = false) => {
+      await authService.verifyMfaLogin({
+        mfa_challenge_token: challengeToken,
+        ...(useRecovery ? { recovery_code: code } : { code }),
+      });
       await syncProfile();
     },
     [syncProfile],
@@ -143,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         activeOrganization,
         setActiveOrgId,
         login,
+        completeMfaLogin,
         logout,
         refreshProfile: syncProfile,
       }}
