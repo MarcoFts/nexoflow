@@ -9,7 +9,14 @@ from apps.audit.services import record_audit_event
 from apps.core.logging import redact_value
 from apps.core.tenancy import tenant_transaction
 from apps.workflows.cron import compute_next_run, validate_cron_expression, validate_timezone
-from apps.workflows.models import Workflow, WorkflowSchedule, WorkflowStatus, WorkflowVersion
+from apps.workflows.models import (
+    Workflow,
+    WorkflowSchedule,
+    WorkflowStatus,
+    WorkflowTestCase,
+    WorkflowTestRun,
+    WorkflowVersion,
+)
 from apps.workflows.validator import validate_workflow_definition
 
 
@@ -140,8 +147,13 @@ def create_workflow_version(
 
 
 def update_workflow(*, organization, workflow: Workflow, actor, data: dict[str, Any]) -> Workflow:
-    """Actualiza metadatos o estado del workflow exigiendo versión válida para activar."""
+    """Actualiza metadatos o estado del workflow exigiendo versión válida y tests si aplica."""
     with tenant_transaction(organization.id):
+        effective_require_tests = bool(
+            data.get(
+                "require_passing_tests_to_activate", workflow.require_passing_tests_to_activate
+            )
+        )
         new_status = data.get("status")
         if new_status == WorkflowStatus.ACTIVE:
             latest = workflow.versions.order_by("-version_number").first()
@@ -154,15 +166,59 @@ def update_workflow(*, organization, workflow: Workflow, actor, data: dict[str, 
                         )
                     }
                 )
+            if effective_require_tests:
+                active_cases = list(
+                    WorkflowTestCase.objects.for_organization(organization.id)
+                    .filter(workflow=workflow, is_active=True)
+                    .values_list("id", flat=True)
+                )
+                if not active_cases:
+                    raise ValidationError(
+                        {
+                            "status": (
+                                "No es posible activar el workflow: requiere al menos un caso de "
+                                "prueba activo aprobado sobre la última versión."
+                            )
+                        }
+                    )
+                for case_id in active_cases:
+                    latest_run = (
+                        WorkflowTestRun.objects.for_organization(organization.id)
+                        .filter(workflow=workflow, workflow_version=latest, test_case_id=case_id)
+                        .order_by("-created_at")
+                        .first()
+                    )
+                    if latest_run is None or not latest_run.passed:
+                        raise ValidationError(
+                            {
+                                "status": (
+                                    "No es posible activar el workflow: todos los casos de prueba "
+                                    "activos deben aprobarse sobre la última versión."
+                                )
+                            }
+                        )
 
         if "name" in data:
             workflow.name = data["name"].strip()
         if "description" in data:
             workflow.description = data["description"].strip()
+        if "require_passing_tests_to_activate" in data:
+            workflow.require_passing_tests_to_activate = bool(
+                data["require_passing_tests_to_activate"]
+            )
         if new_status:
             workflow.status = new_status
         workflow.updated_by = actor
-        workflow.save(update_fields=["name", "description", "status", "updated_by", "updated_at"])
+        workflow.save(
+            update_fields=[
+                "name",
+                "description",
+                "require_passing_tests_to_activate",
+                "status",
+                "updated_by",
+                "updated_at",
+            ]
+        )
 
         record_audit_event(
             "workflow.updated",

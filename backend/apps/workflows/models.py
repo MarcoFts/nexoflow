@@ -34,6 +34,7 @@ class Workflow(OrganizationScopedModel):
         related_name="shadow_workflows",
     )
     shadow_sample_rate = models.PositiveSmallIntegerField(default=0)
+    require_passing_tests_to_activate = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -150,3 +151,88 @@ class WorkflowSchedule(OrganizationScopedModel):
 
     def __str__(self) -> str:
         return f"{self.name} [{self.cron_expression}]"
+
+
+class WorkflowTestCase(OrganizationScopedModel):
+    """Caso de prueba unitaria declarativo con mocks y aserciones para un workflow."""
+
+    workflow = models.ForeignKey(
+        Workflow,
+        on_delete=models.CASCADE,
+        related_name="test_cases",
+        db_index=True,
+    )
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True, default="")
+    trigger_payload_json = models.JSONField(default=dict, blank=True)
+    node_mocks_json = models.JSONField(default=dict, blank=True)
+    assertions_json = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_workflow_test_cases",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "workflow", "name"],
+                name="uq_wf_testcase_org_wf_name",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.workflow_id}:{self.name}"
+
+
+class WorkflowTestRun(OrganizationScopedModel):
+    """Resultado persistido de una ejecución sandbox de WorkflowTestCase."""
+
+    workflow = models.ForeignKey(
+        Workflow,
+        on_delete=models.CASCADE,
+        related_name="test_runs",
+        db_index=True,
+    )
+    workflow_version = models.ForeignKey(
+        WorkflowVersion,
+        on_delete=models.CASCADE,
+        related_name="test_runs",
+        db_index=True,
+    )
+    test_case = models.ForeignKey(
+        WorkflowTestCase,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="runs",
+    )
+    passed = models.BooleanField(default=False, db_index=True)
+    duration_ms = models.PositiveIntegerField(default=0)
+    final_status = models.CharField(max_length=32, default="completed")
+    assertions_results_json = models.JSONField(default=list, blank=True)
+    node_outputs_json = models.JSONField(default=dict, blank=True)
+    error_message = models.TextField(blank=True, default="")
+    triggered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="triggered_workflow_test_runs",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["organization", "workflow", "-created_at"],
+                name="idx_wftestrun_org_wf_created",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"TestRun({self.workflow_id} v{self.workflow_version_id}: {self.passed})"
