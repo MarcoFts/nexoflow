@@ -222,6 +222,7 @@ export function App() {
                 </ProtectedLayout>
               }
             />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>
