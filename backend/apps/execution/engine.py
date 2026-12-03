@@ -110,6 +110,18 @@ def _execute_single_node(
         }, None
 
     if node_type == NodeType.TRANSFORM_DATA:
+        if config.get("pipeline_id"):
+            from apps.data_engine.services import execute_pipeline_for_record
+
+            trigger_rec = context.get("trigger", {})
+            return (
+                execute_pipeline_for_record(
+                    organization_id=organization_id,
+                    pipeline_id=str(config["pipeline_id"]),
+                    record=trigger_rec if isinstance(trigger_rec, dict) else {},
+                ),
+                None,
+            )
         return apply_transform_data(config, context), None
 
     if node_type == NodeType.CONDITION:
@@ -299,9 +311,25 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
 
                 # Pausa controlada para aprobación humana sin bloquear el worker Celery
                 if node_type == NodeType.APPROVAL:
+                    from apps.notifications.services import create_approval_request
+
+                    approval_cfg = node.get("config", {})
+                    required_role = str(approval_cfg.get("approver_role", "operator"))
+                    instructions = str(approval_cfg.get("instructions", ""))
+                    timeout_hours = int(approval_cfg.get("timeout_hours", 48))
+
+                    approval_req = create_approval_request(
+                        organization=execution.organization,
+                        execution=execution,
+                        node_execution=node_exec,
+                        required_role=required_role,
+                        instructions=instructions,
+                        timeout_hours=timeout_hours,
+                    )
                     node_exec.status = ExecutionStatus.WAITING_APPROVAL
                     node_exec.output_json = {
-                        "awaiting_role": node.get("config", {}).get("approver_role", "operator")
+                        "awaiting_role": required_role,
+                        "approval_id": str(approval_req.id),
                     }
                     node_exec.save(update_fields=["status", "output_json", "updated_at"])
 
