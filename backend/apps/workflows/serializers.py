@@ -42,6 +42,8 @@ class WorkflowSerializer(serializers.ModelSerializer):
             "description",
             "status",
             "current_version_number",
+            "shadow_version_id",
+            "shadow_sample_rate",
             "created_at",
             "updated_at",
         ]
@@ -130,3 +132,10 @@ class WorkflowScheduleUpdateSerializer(serializers.Serializer):
     timezone_name = serializers.CharField(max_length=64, required=False)
     trigger_payload = serializers.JSONField(required=False)
     is_active = serializers.BooleanField(required=False)
+
+
+class WorkflowShadowConfigSerializer(serializers.Serializer):
+    """Valida la configuración de Shadow Mode y muestreo para un workflow."""
+
+    shadow_version_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    shadow_sample_rate = serializers.IntegerField(min_value=0, max_value=100, default=0)

@@ -10,6 +10,9 @@ from apps.workflows.views import (
     WorkflowNodeTypeListView,
     WorkflowScheduleDetailView,
     WorkflowScheduleListCreateView,
+    WorkflowShadowConfigView,
+    WorkflowShadowPromoteView,
+    WorkflowShadowReportView,
     WorkflowValidateView,
     WorkflowVersionListCreateView,
 )
@@ -20,6 +23,21 @@ urlpatterns = [
     path("", WorkflowListCreateView.as_view(), name="workflow-list-create"),
     path("<uuid:workflow_id>/", WorkflowDetailView.as_view(), name="workflow-detail"),
     path("<uuid:workflow_id>/execute/", ExecuteWorkflowView.as_view(), name="workflow-execute"),
+    path(
+        "<uuid:workflow_id>/shadow/",
+        WorkflowShadowConfigView.as_view(),
+        name="workflow-shadow-config",
+    ),
+    path(
+        "<uuid:workflow_id>/shadow-report/",
+        WorkflowShadowReportView.as_view(),
+        name="workflow-shadow-report",
+    ),
+    path(
+        "<uuid:workflow_id>/shadow/promote/",
+        WorkflowShadowPromoteView.as_view(),
+        name="workflow-shadow-promote",
+    ),
     path(
         "<uuid:workflow_id>/schedules/",
         WorkflowScheduleListCreateView.as_view(),

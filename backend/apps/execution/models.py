@@ -24,6 +24,7 @@ class ExecutionMode(models.TextChoices):
     REPLAY = "replay", "Replay"
     SCHEDULE = "schedule", "Schedule"
     DLQ_REPLAY = "dlq_replay", "DLQ Replay"
+    SHADOW = "shadow", "Shadow"
 
 
 class WorkflowExecution(OrganizationScopedModel):
@@ -78,6 +79,13 @@ class WorkflowExecution(OrganizationScopedModel):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="child_executions",
+    )
+    shadow_source_execution = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="shadow_executions",
     )
     resumed_from_node_id = models.CharField(max_length=120, blank=True, default="")
 

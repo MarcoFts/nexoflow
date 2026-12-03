@@ -18,6 +18,7 @@ from apps.workflows.serializers import (
     WorkflowScheduleSerializer,
     WorkflowScheduleUpdateSerializer,
     WorkflowSerializer,
+    WorkflowShadowConfigSerializer,
     WorkflowUpdateSerializer,
     WorkflowValidateSerializer,
     WorkflowVersionCreateSerializer,
@@ -25,10 +26,13 @@ from apps.workflows.serializers import (
 )
 from apps.workflows.services import (
     archive_workflow,
+    configure_workflow_shadow,
     create_workflow,
     create_workflow_schedule,
     create_workflow_version,
     delete_workflow_schedule,
+    get_workflow_shadow_report,
+    promote_workflow_shadow,
     update_workflow,
     update_workflow_schedule,
 )
@@ -336,3 +340,68 @@ class WorkflowScheduleDetailView(APIView):
             actor=request.user,
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WorkflowShadowConfigView(APIView):
+    """Configura la versión sombra y el porcentaje de muestreo de un workflow."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:write"
+
+    @extend_schema(
+        request=WorkflowShadowConfigSerializer,
+        summary="Configurar Shadow Mode",
+        tags=["Workflows"],
+    )
+    def patch(self, request: Request, org_id, workflow_id) -> Response:
+        """Asigna o desactiva Shadow Mode para el workflow."""
+        workflow = _get_org_workflow(request, workflow_id)
+        serializer = WorkflowShadowConfigSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = configure_workflow_shadow(
+            organization=request.organization,
+            workflow=workflow,
+            actor=request.user,
+            shadow_version_id=serializer.validated_data.get("shadow_version_id"),
+            shadow_sample_rate=serializer.validated_data.get("shadow_sample_rate", 0),
+        )
+        return Response({"workflow": WorkflowSerializer(updated).data}, status=status.HTTP_200_OK)
+
+
+class WorkflowShadowReportView(APIView):
+    """Retorna métricas comparadas y diff JSON entre ejecuciones Live y Shadow."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:read"
+
+    @extend_schema(summary="Reporte Shadow Diff", tags=["Workflows"])
+    def get(self, request: Request, org_id, workflow_id) -> Response:
+        """Obtiene el reporte comparativo Live vs Shadow del workflow."""
+        workflow = _get_org_workflow(request, workflow_id)
+        report = get_workflow_shadow_report(organization=request.organization, workflow=workflow)
+        return Response(report, status=status.HTTP_200_OK)
+
+
+class WorkflowShadowPromoteView(APIView):
+    """Promueve la versión sombra actual a versión de producción."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:write"
+
+    @extend_schema(summary="Promover versión sombra a producción", tags=["Workflows"])
+    def post(self, request: Request, org_id, workflow_id) -> Response:
+        """Crea una nueva versión activa basada en la versión sombra y limpia el shadow."""
+        workflow = _get_org_workflow(request, workflow_id)
+        new_version = promote_workflow_shadow(
+            organization=request.organization,
+            workflow=workflow,
+            actor=request.user,
+        )
+        workflow.refresh_from_db()
+        return Response(
+            {
+                "workflow": WorkflowSerializer(workflow).data,
+                "version": WorkflowVersionSerializer(new_version).data,
+            },
+            status=status.HTTP_200_OK,
+        )

@@ -12,6 +12,7 @@ from apps.execution.models import (
     DeadLetterEvent,
     DeadLetterSource,
     DeadLetterStatus,
+    ExecutionMode,
     ExecutionStatus,
     NodeExecution,
     WorkflowExecution,
@@ -106,10 +107,41 @@ def _execute_single_node(
     context: dict[str, Any],
     *,
     organization_id: str,
+    is_shadow: bool = False,
 ) -> tuple[dict[str, Any], str | None]:
     """Ejecuta un nodo individual y retorna (output_json, rama_condicional_opcional)."""
     node_type = NodeType(str(node["type"]))
     config = node.get("config", {})
+
+    if is_shadow:
+        if node_type == NodeType.SEND_EMAIL:
+            return {
+                "dry_run": True,
+                "would_send": {
+                    "type": "email",
+                    "to": config.get("to_template", ""),
+                    "subject": config.get("subject_template", ""),
+                },
+            }, None
+        if node_type == NodeType.WEBHOOK:
+            return {
+                "dry_run": True,
+                "would_send": {
+                    "type": "webhook",
+                    "target_url": config.get("target_url", ""),
+                },
+            }, None
+        if node_type == NodeType.HTTP_REQUEST:
+            method = str(config.get("method", "GET")).upper()
+            if method in {"POST", "PUT", "PATCH", "DELETE"}:
+                return {
+                    "dry_run": True,
+                    "would_send": {
+                        "type": "http_request",
+                        "method": method,
+                        "url": config.get("url", ""),
+                    },
+                }, None
 
     if node_type == NodeType.TRIGGER:
         return {
@@ -330,13 +362,17 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                 )
 
                 # Pausa controlada para aprobación humana sin bloquear el worker Celery
-                if node_type == NodeType.APPROVAL:
+                is_shadow = execution.execution_mode == ExecutionMode.SHADOW
+                if node_type == NodeType.APPROVAL and not is_shadow:
                     from apps.notifications.services import create_approval_request
 
                     approval_cfg = node.get("config", {})
                     required_role = str(approval_cfg.get("approver_role", "operator"))
                     instructions = str(approval_cfg.get("instructions", ""))
                     timeout_hours = int(approval_cfg.get("timeout_hours", 48))
+                    required_approvals = int(approval_cfg.get("required_approvals", 1))
+                    escalation_role = approval_cfg.get("escalation_role") or ""
+                    escalate_after_hours = approval_cfg.get("escalate_after_hours")
 
                     approval_req = create_approval_request(
                         organization=execution.organization,
@@ -345,6 +381,11 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                         required_role=required_role,
                         instructions=instructions,
                         timeout_hours=timeout_hours,
+                        required_approvals=required_approvals,
+                        escalation_role=str(escalation_role),
+                        escalate_after_hours=(
+                            int(escalate_after_hours) if escalate_after_hours else None
+                        ),
                     )
                     node_exec.status = ExecutionStatus.WAITING_APPROVAL
                     node_exec.output_json = {
@@ -382,11 +423,23 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                     )
                     return execution
 
-                raw_output, branch = _execute_single_node(
-                    node,
-                    context,
-                    organization_id=str(organization_id),
-                )
+                if node_type == NodeType.APPROVAL and is_shadow:
+                    approval_cfg = node.get("config", {})
+                    raw_output, branch = (
+                        {
+                            "dry_run": True,
+                            "would_require_approval": True,
+                            "approver_role": str(approval_cfg.get("approver_role", "operator")),
+                        },
+                        None,
+                    )
+                else:
+                    raw_output, branch = _execute_single_node(
+                        node,
+                        context,
+                        organization_id=str(organization_id),
+                        is_shadow=is_shadow,
+                    )
                 safe_output = redact_value(raw_output)
 
                 node_end = timezone.now()
