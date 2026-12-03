@@ -18,6 +18,10 @@ urlpatterns = [
         "api/v1/organizations/<uuid:org_id>/workflows/",
         include("apps.workflows.urls"),
     ),
+    path(
+        "api/v1/organizations/<uuid:org_id>/executions/",
+        include("apps.execution.urls"),
+    ),
     path("api/v1/organizations/", include("apps.organizations.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="api-schema"),
 ]
