@@ -1,0 +1,422 @@
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  addEdge,
+  Background,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  useEdgesState,
+  useNodesState,
+  type Connection,
+  type Edge,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { ArrowLeft, CheckCircle2, Play, Plus, Save, ShieldCheck } from "lucide-react";
+import { Link, useParams } from "react-router";
+import { useAuth } from "@/app/AuthContext";
+import { Button } from "@/components/Button";
+import { ErrorAlert, LoadingSkeleton } from "@/components/FeedbackStates";
+import { StatusBadge } from "@/components/StatusBadge";
+import { NodeInspectorPanel } from "@/features/workflows/NodeInspectorPanel";
+import { WorkflowNodeCard, type WorkflowFlowNode } from "@/features/workflows/WorkflowNodeCard";
+import { ApiError } from "@/lib/apiClient";
+import {
+  fetchNodeTypeCatalog,
+  fetchWorkflowDetail,
+  fetchWorkflowVersions,
+  saveWorkflowVersion,
+  updateWorkflow,
+  validateWorkflowGraph,
+} from "@/services/workflowService";
+import type {
+  NodeTypeCatalogItem,
+  WorkflowGraphDefinition,
+  WorkflowSummary,
+  WorkflowValidationResult,
+  WorkflowVariable,
+  WorkflowVersion,
+} from "@/types/workflow";
+
+const NODE_TYPES = {
+  workflowNode: WorkflowNodeCard,
+};
+
+function toFlowElements(
+  definition: WorkflowGraphDefinition,
+  catalogMap: Record<string, NodeTypeCatalogItem>,
+): { nodes: WorkflowFlowNode[]; edges: Edge[] } {
+  const nodes: WorkflowFlowNode[] = definition.nodes.map((node) => ({
+    id: node.id,
+    type: "workflowNode",
+    position: node.position ?? { x: 120, y: 120 },
+    data: {
+      label: node.label,
+      nodeType: node.type,
+      category: catalogMap[node.type]?.category ?? node.type,
+      config: node.config ?? {},
+    },
+  }));
+  const edges: Edge[] = definition.edges.map((edge) => ({
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    label: edge.label || undefined,
+  }));
+  return { nodes, edges };
+}
+
+function fromFlowElements(
+  nodes: WorkflowFlowNode[],
+  edges: Edge[],
+  variables: WorkflowVariable[],
+): WorkflowGraphDefinition {
+  return {
+    variables,
+    nodes: nodes.map((n) => ({
+      id: n.id,
+      type: n.data.nodeType,
+      label: n.data.label,
+      position: { x: Math.round(n.position.x), y: Math.round(n.position.y) },
+      config: n.data.config,
+    })),
+    edges: edges.map((e) => ({
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      label: typeof e.label === "string" ? e.label : "",
+    })),
+  };
+}
+
+interface FlowBuilderCanvasProps {
+  orgId: string;
+  workflow: WorkflowSummary;
+  initialDefinition: WorkflowGraphDefinition;
+  nodeCatalog: NodeTypeCatalogItem[];
+  catalogMap: Record<string, NodeTypeCatalogItem>;
+  versions: WorkflowVersion[];
+}
+
+function FlowBuilderCanvas({
+  orgId,
+  workflow,
+  initialDefinition,
+  nodeCatalog,
+  catalogMap,
+  versions,
+}: FlowBuilderCanvasProps) {
+  const queryClient = useQueryClient();
+  const initialElements = useMemo(
+    () => toFlowElements(initialDefinition, catalogMap),
+    [initialDefinition, catalogMap],
+  );
+
+  const [nodes, setNodes, onNodesChange] = useNodesState<WorkflowFlowNode>(initialElements.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialElements.edges);
+  const [variables, setVariables] = useState<WorkflowVariable[]>(initialDefinition.variables ?? []);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [changelog, setChangelog] = useState("");
+  const [validationResult, setValidationResult] = useState<WorkflowValidationResult | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const seqRef = useRef(initialElements.nodes.length + initialElements.edges.length + 1);
+
+  const validateMutation = useMutation({
+    mutationFn: () =>
+      validateWorkflowGraph(orgId, workflow.id, fromFlowElements(nodes, edges, variables)),
+    onSuccess: (res) => {
+      setActionError(null);
+      setValidationResult(res);
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "No se pudo validar el flujo.");
+    },
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: () =>
+      saveWorkflowVersion(orgId, workflow.id, {
+        definition: fromFlowElements(nodes, edges, variables),
+        changelog: changelog.trim() || undefined,
+      }),
+    onSuccess: async (res) => {
+      setActionError(null);
+      setChangelog("");
+      setValidationResult(res.validation);
+      await queryClient.invalidateQueries({
+        queryKey: ["organizations", orgId, "workflows"],
+      });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "No se pudo guardar la versión.");
+    },
+  });
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: (nextStatus: "active" | "draft") =>
+      updateWorkflow(orgId, workflow.id, { status: nextStatus }),
+    onSuccess: async () => {
+      setActionError(null);
+      await queryClient.invalidateQueries({
+        queryKey: ["organizations", orgId, "workflows"],
+      });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "No se pudo cambiar el estado.");
+    },
+  });
+
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      seqRef.current += 1;
+      setEdges((eds) => addEdge({ ...connection, id: `edge-${seqRef.current}` }, eds));
+    },
+    [setEdges],
+  );
+
+  function handleAddNode(item: NodeTypeCatalogItem) {
+    seqRef.current += 1;
+    const newId = `${item.type}-${seqRef.current}`;
+    const newNode: WorkflowFlowNode = {
+      id: newId,
+      type: "workflowNode",
+      position: { x: 180 + (nodes.length % 4) * 60, y: 120 + (nodes.length % 4) * 55 },
+      data: {
+        label: item.label,
+        nodeType: item.type,
+        category: item.category,
+        config: { ...item.default_config },
+      },
+    };
+    setNodes((curr) => [...curr, newNode]);
+    setSelectedNodeId(newId);
+  }
+
+  function handleUpdateNode(nodeId: string, label: string, config: Record<string, unknown>) {
+    setNodes((curr) =>
+      curr.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, label, config } } : n)),
+    );
+  }
+
+  function handleDeleteNode(nodeId: string) {
+    setNodes((curr) => curr.filter((n) => n.id !== nodeId));
+    setEdges((curr) => curr.filter((e) => e.source !== nodeId && e.target !== nodeId));
+    setSelectedNodeId(null);
+  }
+
+  function handleLoadVersion(ver: WorkflowVersion) {
+    const converted = toFlowElements(ver.definition_json, catalogMap);
+    setNodes(converted.nodes);
+    setEdges(converted.edges);
+    setVariables(ver.definition_json.variables ?? []);
+    setValidationResult(null);
+  }
+
+  const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/workflows"
+            className="rounded-lg border border-slate-800 p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+            aria-label="Volver a workflows"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-semibold text-white">{workflow.name}</h1>
+              <StatusBadge
+                status={workflow.status === "active" ? "ok" : "loading"}
+                label={`v${workflow.current_version_number} · ${workflow.status}`}
+              />
+            </div>
+            <p className="text-xs text-slate-400">{workflow.description || workflow.slug}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            placeholder="Nota de versión..."
+            value={changelog}
+            onChange={(e) => setChangelog(e.target.value)}
+            className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+          />
+          <Button
+            variant="secondary"
+            onClick={() => validateMutation.mutate()}
+            loading={validateMutation.isPending}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Validar flujo
+          </Button>
+          <Button onClick={() => saveMutation.mutate()} loading={saveMutation.isPending}>
+            <Save className="h-4 w-4" />
+            Guardar versión
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              toggleStatusMutation.mutate(workflow.status === "active" ? "draft" : "active")
+            }
+            loading={toggleStatusMutation.isPending}
+          >
+            <Play className="h-4 w-4" />
+            {workflow.status === "active" ? "Pasar a borrador" : "Activar"}
+          </Button>
+        </div>
+      </div>
+
+      {actionError && <ErrorAlert title="Error en Flow Builder" message={actionError} />}
+
+      {validationResult && (
+        <div
+          aria-live="polite"
+          className={`rounded-xl border px-4 py-3 text-xs ${
+            validationResult.is_valid
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+              : "border-rose-500/30 bg-rose-500/10 text-rose-200"
+          }`}
+        >
+          <div className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="h-4 w-4" />
+            {validationResult.is_valid
+              ? `Grafo DAG válido (${validationResult.topological_order.length} nodos ordenados).`
+              : "El grafo presenta errores de validación:"}
+          </div>
+          {validationResult.errors.length > 0 && (
+            <ul className="mt-1 list-disc pl-5">
+              {validationResult.errors.map((err) => (
+                <li key={err}>{err}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[220px_1fr_300px]" style={{ minHeight: "560px" }}>
+        <aside className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+          <p className="mb-2 text-xs font-semibold tracking-wider text-slate-400 uppercase">
+            Nodos ({nodeCatalog.length})
+          </p>
+          <div className="space-y-1.5">
+            {nodeCatalog.map((item) => (
+              <button
+                key={item.type}
+                type="button"
+                onClick={() => handleAddNode(item)}
+                className="flex w-full items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-2.5 py-2 text-left text-xs text-slate-200 transition hover:border-indigo-500/50 hover:bg-slate-800"
+              >
+                <span>{item.label}</span>
+                <Plus className="h-3.5 w-3.5 text-indigo-400" />
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        <div className="h-[560px] overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+            onPaneClick={() => setSelectedNodeId(null)}
+            fitView
+          >
+            <Background />
+            <Controls />
+            <MiniMap />
+          </ReactFlow>
+        </div>
+
+        <NodeInspectorPanel
+          selectedNode={selectedNode}
+          catalogMap={catalogMap}
+          variables={variables}
+          versions={versions}
+          onUpdateNode={handleUpdateNode}
+          onDeleteNode={handleDeleteNode}
+          onUpdateVariables={setVariables}
+          onLoadVersion={handleLoadVersion}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Editor visual Flow Builder con React Flow, paleta de 10 nodos y versionado inmutable.
+ */
+export function FlowBuilderPage() {
+  const { workflowId } = useParams<{ workflowId: string }>();
+  const { activeOrgId } = useAuth();
+
+  const catalogQuery = useQuery({
+    queryKey: ["organizations", activeOrgId, "workflows", "node-types"],
+    queryFn: () => fetchNodeTypeCatalog(activeOrgId!),
+    enabled: Boolean(activeOrgId),
+  });
+
+  const detailQuery = useQuery({
+    queryKey: ["organizations", activeOrgId, "workflows", workflowId],
+    queryFn: () => fetchWorkflowDetail(activeOrgId!, workflowId!),
+    enabled: Boolean(activeOrgId && workflowId),
+  });
+
+  const versionsQuery = useQuery({
+    queryKey: ["organizations", activeOrgId, "workflows", workflowId, "versions"],
+    queryFn: () => fetchWorkflowVersions(activeOrgId!, workflowId!),
+    enabled: Boolean(activeOrgId && workflowId),
+  });
+
+  const catalogMap = useMemo(() => {
+    const map: Record<string, NodeTypeCatalogItem> = {};
+    for (const item of catalogQuery.data?.node_types ?? []) {
+      map[item.type] = item;
+    }
+    return map;
+  }, [catalogQuery.data]);
+
+  if (!activeOrgId || detailQuery.isLoading || catalogQuery.isLoading) {
+    return <LoadingSkeleton label="Cargando Flow Builder..." />;
+  }
+
+  if (detailQuery.isError || !detailQuery.data) {
+    return (
+      <ErrorAlert
+        message={
+          detailQuery.error instanceof ApiError
+            ? detailQuery.error.message
+            : "No se pudo cargar el workflow."
+        }
+        onRetry={() => void detailQuery.refetch()}
+      />
+    );
+  }
+
+  const wf = detailQuery.data.workflow;
+  const latest = detailQuery.data.latest_version;
+  const initialDefinition: WorkflowGraphDefinition = latest?.definition_json ?? {
+    variables: [],
+    nodes: [],
+    edges: [],
+  };
+
+  return (
+    <FlowBuilderCanvas
+      key={`${wf.id}-v${wf.current_version_number}`}
+      orgId={activeOrgId}
+      workflow={wf}
+      initialDefinition={initialDefinition}
+      nodeCatalog={catalogQuery.data?.node_types ?? []}
+      catalogMap={catalogMap}
+      versions={versionsQuery.data?.versions ?? []}
+    />
+  );
+}
