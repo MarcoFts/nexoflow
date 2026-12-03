@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit.services import record_audit_event
 from apps.core.crypto import EnvKeyProvider, TenantSecretCipher
 from apps.core.logging import redact_value
+from apps.core.metrics import inc_ai_cache_hit, inc_ai_fallback, inc_pii_entities_masked
 from apps.core.tenancy import tenant_transaction
 from apps.integrations.connectors import render_safe_template
 from apps.integrations.ssrf import SSRFBlockedError, validate_url_syntax
@@ -579,6 +580,8 @@ def run_ai_task(
                         pii_entities_protected=pii_res.entities_counts,
                         actor=actor,
                     )
+                inc_ai_cache_hit()
+                inc_pii_entities_masked(sum(pii_res.entities_counts.values()))
                 return {
                     "structured_result": rehydrated_cached,
                     "usage": {
@@ -685,6 +688,9 @@ def run_ai_task(
     finally:
         purge_pii_vault(organization_id=str(organization.id), vault_id=pii_res.vault_id)
 
+    if fallback_used:
+        inc_ai_fallback()
+    inc_pii_entities_masked(sum(pii_res.entities_counts.values()))
     latency_ms = max(0, int((time.monotonic() - started) * 1000))
     total_tokens = ai_response.input_tokens + ai_response.output_tokens
     estimated_cost = used_provider.estimate_cost_usd(

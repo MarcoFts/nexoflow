@@ -198,6 +198,8 @@ CSRF_TRUSTED_ORIGINS = [
 # Versión de aplicación expuesta en healthcheck y remitente de correo por defecto
 NEXOFLOW_VERSION = os.environ.get("NEXOFLOW_VERSION", "1.0.0")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@nexoflow.local")
+OTEL_ENABLED = os.environ.get("OTEL_ENABLED", "1").strip().lower() not in {"0", "false", "no"}
+NEXOFLOW_METRICS_TOKEN = os.environ.get("NEXOFLOW_METRICS_TOKEN", "").strip()
 
 # Logging estructurado en JSON con identificador de correlación y redacción de secretos
 LOGGING = {

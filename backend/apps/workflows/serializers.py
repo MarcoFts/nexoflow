@@ -2,7 +2,14 @@
 
 from rest_framework import serializers
 
-from apps.workflows.models import Workflow, WorkflowSchedule, WorkflowStatus, WorkflowVersion
+from apps.workflows.models import (
+    Workflow,
+    WorkflowSchedule,
+    WorkflowStatus,
+    WorkflowTestCase,
+    WorkflowTestRun,
+    WorkflowVersion,
+)
 
 
 class WorkflowVersionSerializer(serializers.ModelSerializer):
@@ -44,6 +51,7 @@ class WorkflowSerializer(serializers.ModelSerializer):
             "current_version_number",
             "shadow_version_id",
             "shadow_sample_rate",
+            "require_passing_tests_to_activate",
             "created_at",
             "updated_at",
         ]
@@ -65,6 +73,7 @@ class WorkflowUpdateSerializer(serializers.Serializer):
     name = serializers.CharField(min_length=2, max_length=150, required=False)
     description = serializers.CharField(required=False, allow_blank=True)
     status = serializers.ChoiceField(choices=WorkflowStatus.choices, required=False)
+    require_passing_tests_to_activate = serializers.BooleanField(required=False)
 
 
 class WorkflowVersionCreateSerializer(serializers.Serializer):
@@ -139,3 +148,62 @@ class WorkflowShadowConfigSerializer(serializers.Serializer):
 
     shadow_version_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     shadow_sample_rate = serializers.IntegerField(min_value=0, max_value=100, default=0)
+
+
+class WorkflowTestCaseSerializer(serializers.ModelSerializer):
+    """Serializa un caso de prueba unitaria declarativo de workflow."""
+
+    class Meta:
+        model = WorkflowTestCase
+        fields = [
+            "id",
+            "workflow_id",
+            "name",
+            "description",
+            "trigger_payload_json",
+            "node_mocks_json",
+            "assertions_json",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+
+class WorkflowTestCaseCreateSerializer(serializers.Serializer):
+    """Valida la creación o actualización de un caso de prueba de workflow."""
+
+    name = serializers.CharField(min_length=2, max_length=150)
+    description = serializers.CharField(required=False, allow_blank=True, default="")
+    trigger_payload_json = serializers.JSONField(required=False, default=dict)
+    node_mocks_json = serializers.JSONField(required=False, default=dict)
+    assertions_json = serializers.JSONField(required=False, default=list)
+    is_active = serializers.BooleanField(required=False, default=True)
+
+
+class WorkflowTestRunSerializer(serializers.ModelSerializer):
+    """Serializa el resultado de una ejecución sandbox de prueba."""
+
+    test_case_name = serializers.CharField(source="test_case.name", read_only=True, default=None)
+    version_number = serializers.IntegerField(
+        source="workflow_version.version_number", read_only=True
+    )
+
+    class Meta:
+        model = WorkflowTestRun
+        fields = [
+            "id",
+            "workflow_id",
+            "workflow_version_id",
+            "version_number",
+            "test_case_id",
+            "test_case_name",
+            "passed",
+            "duration_ms",
+            "final_status",
+            "assertions_results_json",
+            "node_outputs_json",
+            "error_message",
+            "created_at",
+        ]
+        read_only_fields = fields

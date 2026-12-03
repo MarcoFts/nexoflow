@@ -13,6 +13,10 @@ from apps.workflows.views import (
     WorkflowShadowConfigView,
     WorkflowShadowPromoteView,
     WorkflowShadowReportView,
+    WorkflowTestCaseDetailView,
+    WorkflowTestCaseListCreateView,
+    WorkflowTestRunExecuteView,
+    WorkflowTestRunListView,
     WorkflowValidateView,
     WorkflowVersionListCreateView,
 )
@@ -57,5 +61,25 @@ urlpatterns = [
         "<uuid:workflow_id>/validate/",
         WorkflowValidateView.as_view(),
         name="workflow-validate",
+    ),
+    path(
+        "<uuid:workflow_id>/tests/",
+        WorkflowTestCaseListCreateView.as_view(),
+        name="workflow-tests",
+    ),
+    path(
+        "<uuid:workflow_id>/tests/<uuid:test_case_id>/",
+        WorkflowTestCaseDetailView.as_view(),
+        name="workflow-test-detail",
+    ),
+    path(
+        "<uuid:workflow_id>/tests/run/",
+        WorkflowTestRunExecuteView.as_view(),
+        name="workflow-tests-run",
+    ),
+    path(
+        "<uuid:workflow_id>/tests/runs/",
+        WorkflowTestRunListView.as_view(),
+        name="workflow-tests-runs",
     ),
 ]

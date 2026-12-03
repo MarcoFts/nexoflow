@@ -12,6 +12,8 @@ TENANT_RLS_TABLES: tuple[str, ...] = (
     "workflows_workflow",
     "workflows_workflowversion",
     "workflows_workflowschedule",
+    "workflows_workflowtestcase",
+    "workflows_workflowtestrun",
     "execution_workflowexecution",
     "execution_nodeexecution",
     "execution_deadletterevent",

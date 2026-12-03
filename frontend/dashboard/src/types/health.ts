@@ -7,4 +7,8 @@ export interface SystemHealthResponse {
     database: ServiceHealth;
     redis: ServiceHealth;
   };
+  observability?: {
+    otel_enabled: boolean;
+    metrics_endpoint: string;
+  };
 }

@@ -1,11 +1,15 @@
 import { apiRequest } from "@/lib/apiClient";
 import type {
   NodeTypeCatalogItem,
+  WorkflowAssertionItem,
   WorkflowGraphDefinition,
   WorkflowScheduleRecord,
   WorkflowShadowReport,
   WorkflowStatus,
   WorkflowSummary,
+  WorkflowTestCaseRecord,
+  WorkflowTestRunRecord,
+  WorkflowTestSuiteSummary,
   WorkflowValidationResult,
   WorkflowVersion,
 } from "@/types/workflow";
@@ -62,7 +66,12 @@ export function fetchWorkflowDetail(
 export function updateWorkflow(
   orgId: string,
   workflowId: string,
-  payload: { name?: string; description?: string; status?: WorkflowStatus },
+  payload: {
+    name?: string;
+    description?: string;
+    status?: WorkflowStatus;
+    require_passing_tests_to_activate?: boolean;
+  },
 ): Promise<{ workflow: WorkflowSummary }> {
   return apiRequest<{ workflow: WorkflowSummary }>(
     `/organizations/${orgId}/workflows/${workflowId}/`,
@@ -246,5 +255,82 @@ export function promoteWorkflowShadow(
       method: "POST",
       body: JSON.stringify({}),
     },
+  );
+}
+
+/**
+ * Lista casos de prueba declarativos de un workflow.
+ */
+export function fetchWorkflowTests(
+  orgId: string,
+  workflowId: string,
+): Promise<{ test_cases: WorkflowTestCaseRecord[] }> {
+  return apiRequest<{ test_cases: WorkflowTestCaseRecord[] }>(
+    `/organizations/${orgId}/workflows/${workflowId}/tests/`,
+  );
+}
+
+/**
+ * Crea un caso de prueba unitaria declarativo para un workflow.
+ */
+export function createWorkflowTest(
+  orgId: string,
+  workflowId: string,
+  payload: {
+    name: string;
+    description?: string;
+    trigger_payload_json?: Record<string, unknown>;
+    node_mocks_json?: Record<string, unknown>;
+    assertions_json?: WorkflowAssertionItem[];
+  },
+): Promise<{ test_case: WorkflowTestCaseRecord }> {
+  return apiRequest<{ test_case: WorkflowTestCaseRecord }>(
+    `/organizations/${orgId}/workflows/${workflowId}/tests/`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+/**
+ * Elimina un caso de prueba de un workflow.
+ */
+export function deleteWorkflowTest(
+  orgId: string,
+  workflowId: string,
+  testCaseId: string,
+): Promise<void> {
+  return apiRequest<void>(`/organizations/${orgId}/workflows/${workflowId}/tests/${testCaseId}/`, {
+    method: "DELETE",
+  });
+}
+
+/**
+ * Ejecuta en sandbox un caso o toda la suite de pruebas del workflow.
+ */
+export function runWorkflowTests(
+  orgId: string,
+  workflowId: string,
+  payload?: { version_id?: string; test_case_id?: string },
+): Promise<WorkflowTestSuiteSummary> {
+  return apiRequest<WorkflowTestSuiteSummary>(
+    `/organizations/${orgId}/workflows/${workflowId}/tests/run/`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload ?? {}),
+    },
+  );
+}
+
+/**
+ * Lista los resultados recientes de pruebas ejecutadas del workflow.
+ */
+export function fetchWorkflowTestRuns(
+  orgId: string,
+  workflowId: string,
+): Promise<{ runs: WorkflowTestRunRecord[] }> {
+  return apiRequest<{ runs: WorkflowTestRunRecord[] }>(
+    `/organizations/${orgId}/workflows/${workflowId}/tests/runs/`,
   );
 }

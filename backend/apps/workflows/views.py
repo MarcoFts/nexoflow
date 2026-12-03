@@ -10,7 +10,7 @@ from rest_framework.views import APIView
 
 from apps.core.tenancy import tenant_transaction
 from apps.organizations.permissions import HasOrganizationPermission
-from apps.workflows.models import Workflow, WorkflowSchedule
+from apps.workflows.models import Workflow, WorkflowSchedule, WorkflowTestCase, WorkflowTestRun
 from apps.workflows.node_schemas import NODE_TYPE_CATALOG
 from apps.workflows.serializers import (
     WorkflowCreateSerializer,
@@ -19,6 +19,9 @@ from apps.workflows.serializers import (
     WorkflowScheduleUpdateSerializer,
     WorkflowSerializer,
     WorkflowShadowConfigSerializer,
+    WorkflowTestCaseCreateSerializer,
+    WorkflowTestCaseSerializer,
+    WorkflowTestRunSerializer,
     WorkflowUpdateSerializer,
     WorkflowValidateSerializer,
     WorkflowVersionCreateSerializer,
@@ -36,6 +39,7 @@ from apps.workflows.services import (
     update_workflow,
     update_workflow_schedule,
 )
+from apps.workflows.tester import run_workflow_test_suite, validate_assertions
 from apps.workflows.validator import validate_workflow_definition
 
 
@@ -403,5 +407,142 @@ class WorkflowShadowPromoteView(APIView):
                 "workflow": WorkflowSerializer(workflow).data,
                 "version": WorkflowVersionSerializer(new_version).data,
             },
+            status=status.HTTP_200_OK,
+        )
+
+
+class WorkflowTestCaseListCreateView(APIView):
+    """Lista o crea casos de prueba unitaria declarativos para un workflow."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+
+    def get_permissions(self):
+        self.required_permission = (
+            "workflows:write" if self.request.method == "POST" else "workflows:read"
+        )
+        return super().get_permissions()
+
+    @extend_schema(summary="Listar casos de prueba de workflow", tags=["Workflows"])
+    def get(self, request: Request, org_id, workflow_id) -> Response:
+        workflow = _get_org_workflow(request, workflow_id)
+        with tenant_transaction(request.organization.id):
+            cases = list(
+                WorkflowTestCase.objects.for_organization(request.organization.id)
+                .filter(workflow=workflow)
+                .order_by("-created_at")
+            )
+        return Response(
+            {"test_cases": WorkflowTestCaseSerializer(cases, many=True).data},
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        request=WorkflowTestCaseCreateSerializer,
+        summary="Crear caso de prueba de workflow",
+        tags=["Workflows"],
+    )
+    def post(self, request: Request, org_id, workflow_id) -> Response:
+        workflow = _get_org_workflow(request, workflow_id)
+        serializer = WorkflowTestCaseCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        assertions = validate_assertions(data.get("assertions_json"))
+
+        with tenant_transaction(request.organization.id):
+            if (
+                WorkflowTestCase.objects.for_organization(request.organization.id)
+                .filter(workflow=workflow, name=data["name"].strip())
+                .exists()
+            ):
+                from rest_framework.exceptions import ValidationError
+
+                raise ValidationError({"name": "Ya existe un caso de prueba con ese nombre."})
+            case = WorkflowTestCase.objects.create(
+                organization=request.organization,
+                workflow=workflow,
+                name=data["name"].strip(),
+                description=str(data.get("description", "")).strip(),
+                trigger_payload_json=dict(data.get("trigger_payload_json") or {}),
+                node_mocks_json=dict(data.get("node_mocks_json") or {}),
+                assertions_json=assertions,
+                is_active=bool(data.get("is_active", True)),
+                created_by=request.user,
+            )
+        return Response(
+            {"test_case": WorkflowTestCaseSerializer(case).data},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class WorkflowTestCaseDetailView(APIView):
+    """Actualiza o elimina un caso de prueba de workflow."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:write"
+
+    @extend_schema(summary="Eliminar caso de prueba de workflow", tags=["Workflows"])
+    def delete(self, request: Request, org_id, workflow_id, test_case_id) -> Response:
+        workflow = _get_org_workflow(request, workflow_id)
+        with tenant_transaction(request.organization.id):
+            case = (
+                WorkflowTestCase.objects.for_organization(request.organization.id)
+                .filter(workflow=workflow, id=test_case_id)
+                .first()
+            )
+            if case is None:
+                raise NotFound("Caso de prueba no encontrado.")
+            case.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WorkflowTestRunExecuteView(APIView):
+    """Ejecuta en sandbox un caso o toda la suite activa de un workflow."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:execute"
+
+    @extend_schema(summary="Ejecutar suite de pruebas del workflow", tags=["Workflows"])
+    def post(self, request: Request, org_id, workflow_id) -> Response:
+        workflow = _get_org_workflow(request, workflow_id)
+        body = request.data if isinstance(request.data, dict) else {}
+        summary = run_workflow_test_suite(
+            organization=request.organization,
+            workflow=workflow,
+            actor=request.user,
+            version_id=body.get("version_id"),
+            test_case_id=body.get("test_case_id"),
+        )
+        return Response(
+            {
+                "workflow_version_id": summary["workflow_version_id"],
+                "version_number": summary["version_number"],
+                "all_passed": summary["all_passed"],
+                "total": summary["total"],
+                "passed_count": summary["passed_count"],
+                "failed_count": summary["failed_count"],
+                "runs": WorkflowTestRunSerializer(summary["runs"], many=True).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class WorkflowTestRunListView(APIView):
+    """Lista los resultados recientes de ejecuciones de pruebas del workflow."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "workflows:read"
+
+    @extend_schema(summary="Listar historial de ejecuciones de prueba", tags=["Workflows"])
+    def get(self, request: Request, org_id, workflow_id) -> Response:
+        workflow = _get_org_workflow(request, workflow_id)
+        with tenant_transaction(request.organization.id):
+            runs = list(
+                WorkflowTestRun.objects.for_organization(request.organization.id)
+                .select_related("test_case", "workflow_version")
+                .filter(workflow=workflow)
+                .order_by("-created_at")[:30]
+            )
+        return Response(
+            {"runs": WorkflowTestRunSerializer(runs, many=True).data},
             status=status.HTTP_200_OK,
         )
