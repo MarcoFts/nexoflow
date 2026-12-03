@@ -12,6 +12,8 @@ import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { ModulePlaceholderPage } from "@/features/placeholders/ModulePlaceholderPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { TeamPage } from "@/features/team/TeamPage";
+import { FlowBuilderPage } from "@/features/workflows/FlowBuilderPage";
+import { WorkflowsListPage } from "@/features/workflows/WorkflowsListPage";
 import { AppShell } from "@/layouts/AppShell";
 
 const queryClient = new QueryClient({
@@ -118,15 +120,15 @@ export function App() {
               path="/workflows"
               element={
                 <ProtectedLayout>
-                  <ModulePlaceholderPage
-                    title="Workflows"
-                    description="Editor visual Flow Builder con React Flow y versionado inmutable."
-                    phaseLabel="Planificado para Fase 4"
-                    capabilities={[
-                      "Editor visual DAG con 10 tipos de nodos",
-                      "Contratos I/O validados y versionado inmutable",
-                    ]}
-                  />
+                  <WorkflowsListPage />
+                </ProtectedLayout>
+              }
+            />
+            <Route
+              path="/workflows/:workflowId"
+              element={
+                <ProtectedLayout>
+                  <FlowBuilderPage />
                 </ProtectedLayout>
               }
             />
