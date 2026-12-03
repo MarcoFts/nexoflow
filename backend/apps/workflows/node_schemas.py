@@ -73,6 +73,7 @@ class TransformDataConfig(StrictNodeConfig):
     """Configuración declarativa del nodo Transform Data (sin código arbitrario)."""
 
     mappings: list[TransformMapping] = Field(default_factory=list)
+    pipeline_id: str | None = None
 
 
 class AiProcessingConfig(StrictNodeConfig):
