@@ -7,8 +7,10 @@ from rest_framework import serializers
 from apps.intelligence.models import (
     AIProviderConfig,
     AIProviderType,
+    AIRoutingPolicy,
     AITaskType,
     AIUsageLog,
+    PIIProtectionMode,
     PromptTemplate,
 )
 from apps.intelligence.schemas import OUTPUT_SCHEMA_REGISTRY
@@ -31,6 +33,7 @@ class AIProviderConfigSerializer(serializers.ModelSerializer):
             "secret_key_version",
             "is_default",
             "is_active",
+            "pii_protection_mode",
             "monthly_token_budget",
             "monthly_cost_limit_usd",
             "created_at",
@@ -58,6 +61,11 @@ class AIProviderCreateSerializer(serializers.Serializer):
         write_only=True,
     )
     is_default = serializers.BooleanField(default=False)
+    pii_protection_mode = serializers.ChoiceField(
+        choices=PIIProtectionMode.choices,
+        required=False,
+        default=PIIProtectionMode.OFF,
+    )
     monthly_token_budget = serializers.IntegerField(
         default=500000, min_value=100, max_value=50000000
     )
@@ -121,6 +129,10 @@ class AIUsageLogSerializer(serializers.ModelSerializer):
             "latency_ms",
             "succeeded",
             "injection_detected",
+            "cache_hit",
+            "fallback_used",
+            "pii_entities_protected",
+            "estimated_savings_usd",
             "error_message",
             "created_at",
         ]
@@ -138,3 +150,52 @@ class AIPlaygroundSerializer(serializers.Serializer):
     )
     provider_id = serializers.UUIDField(required=False, allow_null=True)
     variables = serializers.DictField(required=False, default=dict)
+    pii_protection_mode = serializers.ChoiceField(
+        choices=PIIProtectionMode.choices,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+    use_cache = serializers.BooleanField(required=False, allow_null=True, default=None)
+
+
+class AIRoutingPolicySerializer(serializers.ModelSerializer):
+    """Serializer de lectura de políticas de enrutamiento Multi-LLM."""
+
+    primary_provider_name = serializers.CharField(source="primary_provider.name", read_only=True)
+
+    class Meta:
+        model = AIRoutingPolicy
+        fields = [
+            "id",
+            "name",
+            "primary_provider_id",
+            "primary_provider_name",
+            "fallback_provider_ids",
+            "pii_protection_mode",
+            "enable_cache",
+            "cache_ttl_seconds",
+            "is_default",
+            "is_active",
+            "created_at",
+        ]
+
+
+class AIRoutingPolicyCreateSerializer(serializers.Serializer):
+    """Valida la creación de una política de enrutamiento con fallbacks y PII Vault."""
+
+    name = serializers.CharField(min_length=2, max_length=120)
+    primary_provider_id = serializers.UUIDField()
+    fallback_provider_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        required=False,
+        default=list,
+        max_length=5,
+    )
+    pii_protection_mode = serializers.ChoiceField(
+        choices=PIIProtectionMode.choices,
+        default=PIIProtectionMode.VAULT_REVERSIBLE,
+    )
+    enable_cache = serializers.BooleanField(default=True)
+    cache_ttl_seconds = serializers.IntegerField(default=3600, min_value=30, max_value=86400)
+    is_default = serializers.BooleanField(default=True)
