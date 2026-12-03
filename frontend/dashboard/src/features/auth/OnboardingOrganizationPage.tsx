@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { Building2 } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/components/Button";
@@ -79,7 +79,7 @@ export function OnboardingOrganizationPage() {
     <div className="mx-auto max-w-lg py-10">
       <Card>
         <CardHeader>
-          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-400">
+          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400">
             <Building2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <CardTitle>Crea tu primera organización</CardTitle>

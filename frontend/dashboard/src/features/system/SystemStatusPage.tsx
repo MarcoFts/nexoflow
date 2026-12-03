@@ -1,4 +1,4 @@
-import { AlertTriangle, Database, RefreshCw, Server, Zap } from "lucide-react";
+﻿import { AlertTriangle, Database, RefreshCw, Server, Zap } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useSystemHealth } from "@/hooks/useSystemHealth";
 
@@ -18,7 +18,7 @@ export function SystemStatusPage() {
           >
             Estado de la Plataforma
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-zinc-400">
             Verificación en tiempo real de los servicios base del entorno NexoFlow.
           </p>
         </div>
@@ -27,7 +27,7 @@ export function SystemStatusPage() {
           type="button"
           onClick={() => void refetch()}
           disabled={isFetching}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#121215] px-3.5 py-2 text-sm font-medium text-zinc-200 transition hover:border-slate-600 hover:bg-white/[0.07] disabled:opacity-50"
         >
           <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
           Actualizar estado
@@ -38,7 +38,7 @@ export function SystemStatusPage() {
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-sm text-slate-300"
+          className="rounded-xl border border-white/[0.08] bg-[#121215]/50 p-6 text-sm text-zinc-300"
         >
           Verificando conectividad con la API de NexoFlow...
         </div>
@@ -64,37 +64,37 @@ export function SystemStatusPage() {
 
       {data && (
         <div className="grid gap-4 sm:grid-cols-3">
-          <article className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+          <article className="rounded-xl border border-white/[0.08] bg-[#121215]/60 p-5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-slate-300">
-                <Server className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-zinc-300">
+                <Server className="h-4 w-4 text-orange-400" aria-hidden="true" />
                 <h2 className="text-sm font-medium">Backend API</h2>
               </div>
               <StatusBadge status={data.status} />
             </div>
-            <p className="mt-3 text-xs text-slate-400">Versión: {data.version}</p>
+            <p className="mt-3 text-xs text-zinc-400">Versión: {data.version}</p>
           </article>
 
-          <article className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+          <article className="rounded-xl border border-white/[0.08] bg-[#121215]/60 p-5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-slate-300">
-                <Database className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-zinc-300">
+                <Database className="h-4 w-4 text-orange-400" aria-hidden="true" />
                 <h2 className="text-sm font-medium">PostgreSQL 16</h2>
               </div>
               <StatusBadge status={data.checks.database} />
             </div>
-            <p className="mt-3 text-xs text-slate-400">Aislamiento multi-tenant RLS listo</p>
+            <p className="mt-3 text-xs text-zinc-400">Aislamiento multi-tenant RLS listo</p>
           </article>
 
-          <article className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+          <article className="rounded-xl border border-white/[0.08] bg-[#121215]/60 p-5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-slate-300">
-                <Zap className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+              <div className="flex items-center gap-2 text-zinc-300">
+                <Zap className="h-4 w-4 text-orange-400" aria-hidden="true" />
                 <h2 className="text-sm font-medium">Redis 7</h2>
               </div>
               <StatusBadge status={data.checks.redis} />
             </div>
-            <p className="mt-3 text-xs text-slate-400">Broker Celery y caché operativos</p>
+            <p className="mt-3 text-xs text-zinc-400">Broker Celery y caché operativos</p>
           </article>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, UserPlus, Users } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
@@ -114,14 +114,14 @@ export function TeamPage() {
               onChange={(e) => setEmail(e.target.value)}
             />
             <div className="space-y-1.5">
-              <label htmlFor="member-role" className="block text-xs font-medium text-slate-300">
+              <label htmlFor="member-role" className="block text-xs font-medium text-zinc-300">
                 Rol RBAC
               </label>
               <select
                 id="member-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as OrganizationRole)}
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-lg border border-white/[0.08] bg-[#0B0B0D] px-3 py-2 text-sm text-zinc-100 focus:border-orange-500 focus:outline-none"
               >
                 {ROLE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -163,7 +163,7 @@ export function TeamPage() {
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 text-xs text-slate-400">
+                <thead className="border-b border-white/[0.08] text-xs text-zinc-400">
                   <tr>
                     <th className="px-5 py-3 font-medium">Usuario</th>
                     <th className="px-5 py-3 font-medium">Rol</th>
@@ -174,8 +174,8 @@ export function TeamPage() {
                   {membersQuery.data?.members.map((member) => (
                     <tr key={member.id}>
                       <td className="px-5 py-3.5">
-                        <p className="font-medium text-slate-200">{member.full_name}</p>
-                        <p className="text-xs text-slate-400">{member.email}</p>
+                        <p className="font-medium text-zinc-200">{member.full_name}</p>
+                        <p className="text-xs text-zinc-400">{member.email}</p>
                       </td>
                       <td className="px-5 py-3.5">
                         <select
@@ -187,7 +187,7 @@ export function TeamPage() {
                               newRole: e.target.value as OrganizationRole,
                             })
                           }
-                          className="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-xs text-slate-200"
+                          className="rounded-md border border-white/[0.08] bg-[#0B0B0D] px-2.5 py-1 text-xs text-zinc-200"
                         >
                           {ROLE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { History, Plus, Sliders, Trash2, Variable } from "lucide-react";
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
@@ -54,15 +54,15 @@ export function NodeInspectorPanel({
   }
 
   return (
-    <aside className="flex h-full flex-col rounded-xl border border-slate-800 bg-slate-900/70">
-      <div className="grid grid-cols-3 border-b border-slate-800 text-xs font-medium">
+    <aside className="flex h-full flex-col rounded-xl border border-white/[0.08] bg-[#121215]/70">
+      <div className="grid grid-cols-3 border-b border-white/[0.08] text-xs font-medium">
         <button
           type="button"
           onClick={() => setTab("node")}
           className={`flex items-center justify-center gap-1.5 py-3 transition ${
             tab === "node"
-              ? "border-b-2 border-indigo-400 text-white"
-              : "text-slate-400 hover:text-slate-200"
+              ? "border-b-2 border-orange-400 text-white"
+              : "text-zinc-400 hover:text-zinc-200"
           }`}
         >
           <Sliders className="h-3.5 w-3.5" />
@@ -73,8 +73,8 @@ export function NodeInspectorPanel({
           onClick={() => setTab("variables")}
           className={`flex items-center justify-center gap-1.5 py-3 transition ${
             tab === "variables"
-              ? "border-b-2 border-indigo-400 text-white"
-              : "text-slate-400 hover:text-slate-200"
+              ? "border-b-2 border-orange-400 text-white"
+              : "text-zinc-400 hover:text-zinc-200"
           }`}
         >
           <Variable className="h-3.5 w-3.5" />
@@ -85,8 +85,8 @@ export function NodeInspectorPanel({
           onClick={() => setTab("history")}
           className={`flex items-center justify-center gap-1.5 py-3 transition ${
             tab === "history"
-              ? "border-b-2 border-indigo-400 text-white"
-              : "text-slate-400 hover:text-slate-200"
+              ? "border-b-2 border-orange-400 text-white"
+              : "text-zinc-400 hover:text-zinc-200"
           }`}
         >
           <History className="h-3.5 w-3.5" />
@@ -99,7 +99,7 @@ export function NodeInspectorPanel({
           (selectedNode ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="rounded bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-300">
+                <span className="rounded bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-300">
                   {catalogItem?.label ?? selectedNode.data.nodeType}
                 </span>
                 <Button
@@ -119,14 +119,14 @@ export function NodeInspectorPanel({
                 }
               />
 
-              <div className="space-y-3 border-t border-slate-800 pt-3">
-                <p className="text-xs font-medium text-slate-300">Parámetros</p>
+              <div className="space-y-3 border-t border-white/[0.08] pt-3">
+                <p className="text-xs font-medium text-zinc-300">Parámetros</p>
                 {Object.entries(selectedNode.data.config).map(([key, value]) => {
                   if (typeof value === "boolean") {
                     return (
                       <label
                         key={key}
-                        className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-200"
+                        className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 px-3 py-2 text-xs text-zinc-200"
                       >
                         <span>{key}</span>
                         <input
@@ -159,8 +159,8 @@ export function NodeInspectorPanel({
                     );
                   }
                   return (
-                    <div key={key} className="text-xs text-slate-400">
-                      <span className="font-medium text-slate-300">{key}:</span>{" "}
+                    <div key={key} className="text-xs text-zinc-400">
+                      <span className="font-medium text-zinc-300">{key}:</span>{" "}
                       <code>{JSON.stringify(value)}</code>
                     </div>
                   );
@@ -168,20 +168,20 @@ export function NodeInspectorPanel({
               </div>
 
               {catalogItem && (
-                <div className="space-y-1 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-[11px] text-slate-400">
+                <div className="space-y-1 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 p-3 text-[11px] text-zinc-400">
                   <p>
-                    <strong className="text-slate-300">Entrada:</strong>{" "}
+                    <strong className="text-zinc-300">Entrada:</strong>{" "}
                     {catalogItem.input_contract.fields.join(", ") || "ninguna"}
                   </p>
                   <p>
-                    <strong className="text-slate-300">Salida:</strong>{" "}
+                    <strong className="text-zinc-300">Salida:</strong>{" "}
                     {catalogItem.output_contract.fields.join(", ") || "ninguna"}
                   </p>
                 </div>
               )}
             </div>
           ) : (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-zinc-400">
               Selecciona un nodo en el lienzo para editar su etiqueta, parámetros y contratos.
             </p>
           ))}
@@ -211,11 +211,11 @@ export function NodeInspectorPanel({
               {variables.map((v) => (
                 <li
                   key={v.name}
-                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 px-3 py-2 text-xs"
                 >
                   <div>
-                    <p className="font-medium text-slate-200">{v.name}</p>
-                    <p className="text-slate-400">default: {v.default || "—"}</p>
+                    <p className="font-medium text-zinc-200">{v.name}</p>
+                    <p className="text-zinc-400">default: {v.default || "—"}</p>
                   </div>
                   <button
                     type="button"
@@ -223,7 +223,7 @@ export function NodeInspectorPanel({
                     onClick={() =>
                       onUpdateVariables(variables.filter((item) => item.name !== v.name))
                     }
-                    className="text-slate-400 hover:text-rose-400"
+                    className="text-zinc-400 hover:text-rose-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -238,7 +238,7 @@ export function NodeInspectorPanel({
             {versions.map((ver) => (
               <li
                 key={ver.id}
-                className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs"
+                className="space-y-2 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 p-3 text-xs"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-white">v{ver.version_number}</span>
@@ -246,7 +246,7 @@ export function NodeInspectorPanel({
                     {ver.is_valid ? "Válida" : "Con errores"}
                   </span>
                 </div>
-                <p className="text-slate-400">{ver.changelog || "Sin nota"}</p>
+                <p className="text-zinc-400">{ver.changelog || "Sin nota"}</p>
                 <Button variant="ghost" onClick={() => onLoadVersion(ver)} className="w-full">
                   Cargar en lienzo
                 </Button>

@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Workflow } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { useAuth } from "@/app/AuthContext";
 import { Button } from "@/components/Button";
 import { Card, CardContent } from "@/components/Card";
 import { Input } from "@/components/Input";
+import { AuthSplitLayout } from "@/layouts/AuthSplitLayout";
 import { ApiError } from "@/lib/apiClient";
 
 const loginSchema = z.object({
@@ -52,73 +52,68 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
-            <Workflow className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">
-            Inicia sesión en NexoFlow
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">Connect. Automate. Evolve.</p>
-        </div>
-
-        <Card>
-          <CardContent>
-            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
-                >
-                  {formError}
-                </div>
-              )}
-
-              <Input
-                label="Correo electrónico"
-                type="email"
-                autoComplete="email"
-                placeholder="nombre@empresa.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                error={fieldErrors.email}
-              />
-
-              <Input
-                label="Contraseña"
-                type="password"
-                autoComplete="current-password"
-                placeholder="••••••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                error={fieldErrors.password}
-              />
-
-              <div className="flex justify-end">
-                <Link
-                  to="/forgot-password"
-                  className="text-xs font-medium text-indigo-400 hover:text-indigo-300"
-                >
-                  ¿Olvidaste tu contraseña?
-                </Link>
-              </div>
-
-              <Button type="submit" loading={submitting} className="w-full">
-                {submitting ? "Ingresando..." : "Iniciar sesión"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <p className="text-center text-xs text-slate-400">
-          ¿Aún no tienes cuenta?{" "}
-          <Link to="/register" className="font-medium text-indigo-400 hover:text-indigo-300">
-            Crear cuenta
-          </Link>
-        </p>
+    <AuthSplitLayout>
+      <div className="space-y-1.5">
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] text-white">
+          Inicia sesión en NexoFlow
+        </h1>
+        <p className="text-sm text-zinc-400">Accede a tu espacio de automatización multi-tenant.</p>
       </div>
-    </div>
+
+      <Card>
+        <CardContent>
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-md border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"
+              >
+                {formError}
+              </div>
+            )}
+
+            <Input
+              label="Correo electrónico"
+              type="email"
+              autoComplete="email"
+              placeholder="nombre@empresa.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={fieldErrors.email}
+            />
+
+            <Input
+              label="Contraseña"
+              type="password"
+              autoComplete="current-password"
+              placeholder="••••••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={fieldErrors.password}
+            />
+
+            <div className="flex justify-end">
+              <Link
+                to="/forgot-password"
+                className="text-xs font-medium text-orange-400 hover:text-orange-300"
+              >
+                ¿Olvidaste tu contraseña?
+              </Link>
+            </div>
+
+            <Button type="submit" loading={submitting} className="w-full">
+              {submitting ? "Ingresando..." : "Iniciar sesión"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <p className="text-center text-xs text-zinc-400">
+        ¿Aún no tienes cuenta?{" "}
+        <Link to="/register" className="font-medium text-orange-400 hover:text-orange-300">
+          Crear cuenta
+        </Link>
+      </p>
+    </AuthSplitLayout>
   );
 }

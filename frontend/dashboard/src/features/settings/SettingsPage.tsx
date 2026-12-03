@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { useAuth } from "@/app/AuthContext";
@@ -128,13 +128,13 @@ export function SettingsPage() {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-medium text-slate-200">
+                      <p className="truncate text-sm font-medium text-zinc-200">
                         {session.user_agent || "Cliente HTTP / Navegador"}
                       </p>
                       {session.is_current && <StatusBadge status="ok" label="Actual" />}
                       {session.revoked_at && <StatusBadge status="error" label="Revocada" />}
                     </div>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-zinc-400">
                       Última actividad: {new Date(session.last_seen_at).toLocaleString("es-CL")}
                     </p>
                   </div>

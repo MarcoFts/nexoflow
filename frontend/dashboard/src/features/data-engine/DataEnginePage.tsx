@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
@@ -217,7 +217,7 @@ export function DataEnginePage() {
                 {approvals.map((app) => (
                   <li
                     key={app.id}
-                    className="space-y-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs"
+                    className="space-y-3 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 p-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">
@@ -225,7 +225,7 @@ export function DataEnginePage() {
                       </span>
                       <StatusBadge status="degraded" label={`Rol: ${app.required_role}`} />
                     </div>
-                    <p className="text-slate-300">{app.instructions || "Revisar continuidad."}</p>
+                    <p className="text-zinc-300">{app.instructions || "Revisar continuidad."}</p>
                     <Input
                       label="Comentario de decisión"
                       placeholder="Aprobado tras revisión operativa"
@@ -265,7 +265,7 @@ export function DataEnginePage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+              <Bell className="h-4 w-4 text-orange-400" aria-hidden="true" />
               Notificaciones ({notifications.filter((n) => !n.is_read).length} sin leer)
             </CardTitle>
             <CardDescription>
@@ -274,19 +274,19 @@ export function DataEnginePage() {
           </CardHeader>
           <CardContent>
             {notifications.length === 0 ? (
-              <p className="text-xs text-slate-400">Sin notificaciones registradas todavía.</p>
+              <p className="text-xs text-zinc-400">Sin notificaciones registradas todavía.</p>
             ) : (
-              <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800 text-xs">
+              <ul className="divide-y divide-slate-800 rounded-lg border border-white/[0.08] text-xs">
                 {notifications.slice(0, 8).map((notif) => (
                   <li
                     key={notif.id}
                     className="flex items-center justify-between gap-2 px-3 py-2.5"
                   >
                     <div>
-                      <p className={notif.is_read ? "text-slate-400" : "font-semibold text-white"}>
+                      <p className={notif.is_read ? "text-zinc-400" : "font-semibold text-white"}>
                         {notif.title}
                       </p>
-                      <p className="text-slate-400">{notif.message}</p>
+                      <p className="text-zinc-400">{notif.message}</p>
                     </div>
                     {!notif.is_read && (
                       <Button variant="secondary" onClick={() => markReadMutation.mutate(notif.id)}>
@@ -305,7 +305,7 @@ export function DataEnginePage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Database className="h-4 w-4 text-indigo-400" aria-hidden="true" />
+            <Database className="h-4 w-4 text-orange-400" aria-hidden="true" />
             Pipelines declarativos de Data Engine
           </CardTitle>
           <CardDescription>
@@ -329,7 +329,7 @@ export function DataEnginePage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="pipeline-op-select"
-                className="block text-xs font-medium text-slate-300"
+                className="block text-xs font-medium text-zinc-300"
               >
                 Operación
               </label>
@@ -337,7 +337,7 @@ export function DataEnginePage() {
                 id="pipeline-op-select"
                 value={ruleOperation}
                 onChange={(e) => setRuleOperation(e.target.value as TransformOperation)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white"
               >
                 <option value="normalize_email">normalize_email</option>
                 <option value="trim">trim</option>
@@ -361,9 +361,9 @@ export function DataEnginePage() {
           </form>
 
           {pipelines.length === 0 ? (
-            <p className="text-xs text-slate-400">No hay pipelines configurados todavía.</p>
+            <p className="text-xs text-zinc-400">No hay pipelines configurados todavía.</p>
           ) : (
-            <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800 text-xs">
+            <ul className="divide-y divide-slate-800 rounded-lg border border-white/[0.08] text-xs">
               {pipelines.map((pl) => (
                 <li
                   key={pl.id}
@@ -371,7 +371,7 @@ export function DataEnginePage() {
                 >
                   <div>
                     <p className="font-semibold text-white">{pl.name}</p>
-                    <p className="text-slate-400">
+                    <p className="text-zinc-400">
                       {pl.rules_json.length} regla(s) · {pl.quality_checks_json.length} check(s)
                     </p>
                   </div>
@@ -399,12 +399,12 @@ export function DataEnginePage() {
           )}
 
           {lastRunResult && (
-            <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/70 p-4 text-xs">
+            <div className="space-y-2 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/70 p-4 text-xs">
               <p className="font-semibold text-white">
                 Calidad: {lastRunResult.quality_score}% ({lastRunResult.records_valid}/
                 {lastRunResult.records_in} válidos)
               </p>
-              <pre className="overflow-x-auto rounded bg-slate-900 p-3 text-[11px] text-slate-200">
+              <pre className="overflow-x-auto rounded bg-[#121215] p-3 text-[11px] text-zinc-200">
                 {JSON.stringify(lastRunResult, null, 2)}
               </pre>
             </div>

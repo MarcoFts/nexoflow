@@ -9,12 +9,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary:
-    "bg-indigo-600 text-white hover:bg-indigo-500 border-indigo-500/50 shadow-sm shadow-indigo-950/50",
-  secondary:
-    "border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800",
-  ghost: "border-transparent bg-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white",
-  danger: "border-rose-500/30 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25",
+  primary: "border-white/90 bg-[#FAFAFA] text-[#0B0B0D] font-semibold hover:bg-zinc-200 shadow-xs",
+  secondary: "border-white/10 bg-[#18181C] text-zinc-200 hover:border-white/20 hover:bg-[#202026]",
+  ghost: "border-transparent bg-transparent text-zinc-300 hover:bg-white/[0.06] hover:text-white",
+  danger: "border-red-500/25 bg-red-500/10 text-red-300 hover:bg-red-500/20",
 };
 
 /**
@@ -32,7 +30,7 @@ export function Button({
     <button
       disabled={disabled || loading}
       aria-busy={loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-md border px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${className}`}
       {...props}
     >
       {children}
