@@ -178,7 +178,7 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": "NexoFlow API",
     "DESCRIPTION": "API REST modular de la plataforma SaaS NexoFlow.",
-    "VERSION": "1.0.0",
+    "VERSION": "2.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
@@ -196,7 +196,7 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 # Versión de aplicación expuesta en healthcheck y remitente de correo por defecto
-NEXOFLOW_VERSION = os.environ.get("NEXOFLOW_VERSION", "1.0.0")
+NEXOFLOW_VERSION = os.environ.get("NEXOFLOW_VERSION", "2.0.0")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@nexoflow.local")
 OTEL_ENABLED = os.environ.get("OTEL_ENABLED", "1").strip().lower() not in {"0", "false", "no"}
 NEXOFLOW_METRICS_TOKEN = os.environ.get("NEXOFLOW_METRICS_TOKEN", "").strip()
