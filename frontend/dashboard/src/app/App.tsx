@@ -1,25 +1,46 @@
-import { useState, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider, useAuth } from "@/app/AuthContext";
 import { LoadingSkeleton } from "@/components/FeedbackStates";
-import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { CreateOrganizationForm } from "@/features/auth/OnboardingOrganizationPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
-import { BillingPage } from "@/features/billing/BillingPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
-import { DataEnginePage } from "@/features/data-engine/DataEnginePage";
-import { ExecutionsPage } from "@/features/executions/ExecutionsPage";
-import { IntegrationsPage } from "@/features/integrations/IntegrationsPage";
-import { IntelligencePage } from "@/features/intelligence/IntelligencePage";
-import { SettingsPage } from "@/features/settings/SettingsPage";
-import { TeamPage } from "@/features/team/TeamPage";
-import { FlowBuilderPage } from "@/features/workflows/FlowBuilderPage";
-import { WorkflowsListPage } from "@/features/workflows/WorkflowsListPage";
 import { AppShell } from "@/layouts/AppShell";
+
+const WorkflowsListPage = lazy(() =>
+  import("@/features/workflows/WorkflowsListPage").then((m) => ({ default: m.WorkflowsListPage })),
+);
+const FlowBuilderPage = lazy(() =>
+  import("@/features/workflows/FlowBuilderPage").then((m) => ({ default: m.FlowBuilderPage })),
+);
+const ExecutionsPage = lazy(() =>
+  import("@/features/executions/ExecutionsPage").then((m) => ({ default: m.ExecutionsPage })),
+);
+const IntegrationsPage = lazy(() =>
+  import("@/features/integrations/IntegrationsPage").then((m) => ({ default: m.IntegrationsPage })),
+);
+const IntelligencePage = lazy(() =>
+  import("@/features/intelligence/IntelligencePage").then((m) => ({ default: m.IntelligencePage })),
+);
+const DataEnginePage = lazy(() =>
+  import("@/features/data-engine/DataEnginePage").then((m) => ({ default: m.DataEnginePage })),
+);
+const AnalyticsPage = lazy(() =>
+  import("@/features/analytics/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })),
+);
+const BillingPage = lazy(() =>
+  import("@/features/billing/BillingPage").then((m) => ({ default: m.BillingPage })),
+);
+const TeamPage = lazy(() =>
+  import("@/features/team/TeamPage").then((m) => ({ default: m.TeamPage })),
+);
+const SettingsPage = lazy(() =>
+  import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,7 +69,7 @@ function ProtectedLayout({ children }: { children: ReactNode }) {
 
   return (
     <AppShell onCreateOrganization={() => setCreateOrgOpen(true)}>
-      {children}
+      <Suspense fallback={<LoadingSkeleton label="Cargando módulo..." />}>{children}</Suspense>
       {createOrgOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
@@ -80,7 +101,7 @@ function PublicOnlyRoute({ children }: { children: ReactNode }) {
 }
 
 /**
- * Enrutador raíz de la plataforma NexoFlow.
+ * Enrutador raíz de la plataforma NexoFlow con code-splitting por módulo.
  */
 export function App() {
   return (
