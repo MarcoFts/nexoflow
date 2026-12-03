@@ -4,9 +4,11 @@ import type {
   AIPlaygroundResult,
   AIProviderItem,
   AIProviderType,
+  AIRoutingPolicyItem,
   AITaskType,
   AIUsageLogItem,
   AIUsageSummary,
+  PIIProtectionMode,
   PromptTemplateItem,
 } from "@/types/intelligence";
 
@@ -107,10 +109,56 @@ export function runAIPlayground(
     prompt_template_key: string;
     output_schema_name: AIOutputSchemaName;
     provider_id?: string | null;
+    pii_protection_mode?: PIIProtectionMode | null;
+    use_cache?: boolean | null;
   },
 ): Promise<AIPlaygroundResult> {
   return apiRequest<AIPlaygroundResult>(`/organizations/${orgId}/intelligence/playground/`, {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * Lista las políticas de enrutamiento Multi-LLM, Fallback y PII Vault.
+ */
+export function fetchAIRoutingPolicies(
+  orgId: string,
+): Promise<{ routing_policies: AIRoutingPolicyItem[] }> {
+  return apiRequest<{ routing_policies: AIRoutingPolicyItem[] }>(
+    `/organizations/${orgId}/intelligence/routing-policies/`,
+  );
+}
+
+/**
+ * Crea una política de enrutamiento Multi-LLM con fallbacks y PII Vault.
+ */
+export function createAIRoutingPolicy(
+  orgId: string,
+  payload: {
+    name: string;
+    primary_provider_id: string;
+    fallback_provider_ids?: string[];
+    pii_protection_mode: PIIProtectionMode;
+    enable_cache: boolean;
+    cache_ttl_seconds?: number;
+    is_default?: boolean;
+  },
+): Promise<{ routing_policy: AIRoutingPolicyItem }> {
+  return apiRequest<{ routing_policy: AIRoutingPolicyItem }>(
+    `/organizations/${orgId}/intelligence/routing-policies/`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+/**
+ * Elimina una política de enrutamiento IA.
+ */
+export function deleteAIRoutingPolicy(orgId: string, policyId: string): Promise<void> {
+  return apiRequest<void>(`/organizations/${orgId}/intelligence/routing-policies/${policyId}/`, {
+    method: "DELETE",
   });
 }

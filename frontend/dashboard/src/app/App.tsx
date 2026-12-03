@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider, useAuth } from "@/app/AuthContext";
 import { LoadingSkeleton } from "@/components/FeedbackStates";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
+import { SignedApprovalConfirmPage } from "@/features/approvals/SignedApprovalConfirmPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { CreateOrganizationForm } from "@/features/auth/OnboardingOrganizationPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
@@ -133,6 +134,7 @@ export function App() {
                 </PublicOnlyRoute>
               }
             />
+            <Route path="/approvals/confirm" element={<SignedApprovalConfirmPage />} />
 
             <Route
               path="/"

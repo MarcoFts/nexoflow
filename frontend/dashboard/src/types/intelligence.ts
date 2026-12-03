@@ -2,6 +2,8 @@ export type AIProviderType = "local_deterministic" | "openai_compatible" | "anth
 
 export type AITaskType = "classify" | "extract" | "summarize" | "transform";
 
+export type PIIProtectionMode = "off" | "mask_irreversible" | "vault_reversible";
+
 export type AIOutputSchemaName =
   | "StructuredOutput"
   | "ClassificationOutput"
@@ -19,6 +21,7 @@ export interface AIProviderItem {
   secret_key_version: string;
   is_default: boolean;
   is_active: boolean;
+  pii_protection_mode?: PIIProtectionMode;
   monthly_token_budget: number;
   monthly_cost_limit_usd: string;
   created_at: string;
@@ -43,6 +46,10 @@ export interface AIUsageSummary {
   blocked_injections: number;
   total_tokens: number;
   total_cost_usd: string;
+  cache_hits?: number;
+  fallback_calls?: number;
+  pii_entities_total?: number;
+  estimated_savings_usd?: string;
   avg_latency_ms: number;
   monthly_token_budget: number;
   monthly_cost_limit_usd: string;
@@ -79,5 +86,23 @@ export interface AIPlaygroundResult {
     prompt_key: string;
     prompt_version: number;
     latency_ms: number;
+    cache_hit?: boolean;
+    fallback_used?: boolean;
+    estimated_savings_usd?: string;
+    pii_entities_protected?: Record<string, number>;
   };
+}
+
+export interface AIRoutingPolicyItem {
+  id: string;
+  name: string;
+  primary_provider_id: string;
+  primary_provider_name: string;
+  fallback_provider_ids: string[];
+  pii_protection_mode: PIIProtectionMode;
+  enable_cache: boolean;
+  cache_ttl_seconds: number;
+  is_default: boolean;
+  is_active: boolean;
+  created_at: string;
 }

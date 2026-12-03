@@ -118,3 +118,54 @@ export function markNotificationRead(
     },
   );
 }
+
+/**
+ * Emite un enlace firmado de un solo uso para aprobar o rechazar fuera del dashboard.
+ */
+export function createSignedApprovalLink(
+  orgId: string,
+  approvalId: string,
+  payload: { ttl_hours?: number } = {},
+): Promise<{ token: string; expires_at: string; confirm_path: string }> {
+  return apiRequest<{ token: string; expires_at: string; confirm_path: string }>(
+    `/organizations/${orgId}/notifications/approvals/${approvalId}/signed-link/`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+/**
+ * Inspecciona una solicitud de aprobación mediante enlace firmado sin consumir el token.
+ */
+export function inspectSignedApprovalLink(
+  orgId: string,
+  token: string,
+): Promise<{
+  approval: ApprovalRequestItem;
+  intended_user_email: string;
+  expires_at: string;
+}> {
+  return apiRequest<{
+    approval: ApprovalRequestItem;
+    intended_user_email: string;
+    expires_at: string;
+  }>(`/approvals/organizations/${orgId}/signed/?token=${encodeURIComponent(token)}`);
+}
+
+/**
+ * Confirma por POST explícito la decisión de un enlace firmado de un solo uso.
+ */
+export function submitSignedApprovalDecision(
+  orgId: string,
+  payload: { token: string; decision: "approved" | "rejected"; comment?: string },
+): Promise<{ approval: ApprovalRequestItem }> {
+  return apiRequest<{ approval: ApprovalRequestItem }>(
+    `/approvals/organizations/${orgId}/signed/`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}

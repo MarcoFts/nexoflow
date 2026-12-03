@@ -49,6 +49,15 @@ export interface DataPipelineRunResult {
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired" | "cancelled";
 
+export interface ApprovalVoteRecord {
+  actor_id: string;
+  email: string;
+  decision: "approved" | "rejected";
+  comment: string;
+  channel: string;
+  decided_at: string;
+}
+
 export interface ApprovalRequestItem {
   id: string;
   execution_id: string;
@@ -56,6 +65,11 @@ export interface ApprovalRequestItem {
   workflow_name: string;
   node_id: string;
   required_role: string;
+  required_approvals?: number;
+  decisions_json?: ApprovalVoteRecord[];
+  escalation_role?: string;
+  escalate_after_hours?: number | null;
+  escalated_at?: string | null;
   instructions: string;
   status: ApprovalStatus;
   expires_at: string;
