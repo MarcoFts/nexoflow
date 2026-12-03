@@ -86,8 +86,14 @@ def cancel_workflow_execution(
         )
 
     with tenant_transaction(organization.id):
+        from apps.notifications.services import cancel_pending_approvals_for_execution
+
         execution.status = ExecutionStatus.CANCELLED
         execution.save(update_fields=["status", "updated_at"])
+        cancel_pending_approvals_for_execution(
+            organization_id=organization.id,
+            execution_id=execution.id,
+        )
         record_audit_event(
             "execution.cancelled",
             organization=organization,
