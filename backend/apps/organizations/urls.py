@@ -2,6 +2,21 @@
 
 from django.urls import path
 
+from apps.organizations.security_views import (
+    OrganizationAPIKeyDetailView,
+    OrganizationAPIKeyListCreateView,
+    OrganizationAuditVerifyView,
+    OrganizationEgressDetailView,
+    OrganizationEgressListCreateView,
+    OrganizationEgressPolicyView,
+    OrganizationKMSRotateView,
+    OrganizationKMSShredView,
+    OrganizationKMSStatusView,
+    OrganizationSIEMDetailView,
+    OrganizationSIEMListCreateView,
+    OrganizationSSODetailView,
+    OrganizationSSOListCreateView,
+)
 from apps.organizations.views import (
     OrganizationAuditLogListView,
     OrganizationDetailView,
@@ -27,5 +42,70 @@ urlpatterns = [
         "<uuid:org_id>/audit-logs/",
         OrganizationAuditLogListView.as_view(),
         name="organization-audit-logs",
+    ),
+    path(
+        "<uuid:org_id>/audit/verify/",
+        OrganizationAuditVerifyView.as_view(),
+        name="organization-audit-verify",
+    ),
+    path(
+        "<uuid:org_id>/security/sso/",
+        OrganizationSSOListCreateView.as_view(),
+        name="organization-security-sso",
+    ),
+    path(
+        "<uuid:org_id>/security/sso/<uuid:provider_id>/",
+        OrganizationSSODetailView.as_view(),
+        name="organization-security-sso-detail",
+    ),
+    path(
+        "<uuid:org_id>/security/api-keys/",
+        OrganizationAPIKeyListCreateView.as_view(),
+        name="organization-security-api-keys",
+    ),
+    path(
+        "<uuid:org_id>/security/api-keys/<uuid:key_id>/",
+        OrganizationAPIKeyDetailView.as_view(),
+        name="organization-security-api-key-detail",
+    ),
+    path(
+        "<uuid:org_id>/security/egress/",
+        OrganizationEgressListCreateView.as_view(),
+        name="organization-security-egress",
+    ),
+    path(
+        "<uuid:org_id>/security/egress/policy/",
+        OrganizationEgressPolicyView.as_view(),
+        name="organization-security-egress-policy",
+    ),
+    path(
+        "<uuid:org_id>/security/egress/<uuid:rule_id>/",
+        OrganizationEgressDetailView.as_view(),
+        name="organization-security-egress-detail",
+    ),
+    path(
+        "<uuid:org_id>/security/kms/",
+        OrganizationKMSStatusView.as_view(),
+        name="organization-security-kms",
+    ),
+    path(
+        "<uuid:org_id>/security/kms/rotate/",
+        OrganizationKMSRotateView.as_view(),
+        name="organization-security-kms-rotate",
+    ),
+    path(
+        "<uuid:org_id>/security/kms/shred/",
+        OrganizationKMSShredView.as_view(),
+        name="organization-security-kms-shred",
+    ),
+    path(
+        "<uuid:org_id>/security/siem/",
+        OrganizationSIEMListCreateView.as_view(),
+        name="organization-security-siem",
+    ),
+    path(
+        "<uuid:org_id>/security/siem/<uuid:config_id>/",
+        OrganizationSIEMDetailView.as_view(),
+        name="organization-security-siem-detail",
     ),
 ]

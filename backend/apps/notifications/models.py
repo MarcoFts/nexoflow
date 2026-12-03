@@ -46,6 +46,7 @@ class ApprovalRequest(OrganizationScopedModel):
     escalation_role = models.CharField(max_length=24, blank=True, default="")
     escalate_after_hours = models.PositiveSmallIntegerField(null=True, blank=True)
     escalated_at = models.DateTimeField(null=True, blank=True)
+    require_step_up = models.BooleanField(default=False)
     instructions = models.TextField(blank=True, default="")
     status = models.CharField(
         max_length=24,

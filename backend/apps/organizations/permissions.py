@@ -42,8 +42,25 @@ class HasOrganizationPermission(permissions.BasePermission):
         if not org_id:
             return False
 
-        organization, membership = resolve_organization_and_membership(user, org_id)
         required_permission = getattr(view, "required_permission", "org:read")
+        api_key = getattr(request, "api_key", None)
+        if api_key is not None:
+            if str(api_key.organization_id) != str(org_id) or not api_key.organization.is_active:
+                return False
+            if required_permission not in set(api_key.scopes or []):
+                return False
+            allowed_wfs = [str(w) for w in (api_key.allowed_workflow_ids or []) if w]
+            if allowed_wfs:
+                target_wf = view.kwargs.get("workflow_id")
+                if not target_wf and hasattr(request, "data") and isinstance(request.data, dict):
+                    target_wf = request.data.get("workflow_id")
+                if target_wf and str(target_wf) not in allowed_wfs:
+                    return False
+            request.organization = api_key.organization
+            request.membership = None
+            return True
+
+        organization, membership = resolve_organization_and_membership(user, org_id)
         if not has_permission(user, membership, required_permission):
             return False
 

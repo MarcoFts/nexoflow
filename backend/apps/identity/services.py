@@ -21,12 +21,14 @@ from apps.identity.models import (
     PasswordResetToken,
     RefreshTokenRecord,
     User,
+    UserMFADevice,
     UserSession,
 )
 from apps.identity.tokens import (
     SESSION_ABSOLUTE_TTL,
     decode_token,
     issue_access_token,
+    issue_mfa_challenge_token,
     issue_refresh_token,
 )
 
@@ -99,14 +101,54 @@ def register_user(*, email: str, full_name: str, password: str) -> tuple[User, s
     return user, raw_token
 
 
+def create_session_for_user(
+    *,
+    user: User,
+    user_agent: str = "",
+    ip_address: str = "",
+    amr: list[str] | None = None,
+    mfa_verified_at=None,
+) -> tuple[UserSession, str, str]:
+    """Crea una UserSession rotativa y emite el par access/refresh JWT."""
+    now = timezone.now()
+    initial_jti = uuid.uuid4()
+    session = UserSession.objects.create(
+        user=user,
+        current_jti=initial_jti,
+        user_agent=user_agent[:255],
+        ip_hash=_hash_ip(ip_address),
+        absolute_expires_at=now + SESSION_ABSOLUTE_TTL,
+        mfa_verified_at=mfa_verified_at,
+    )
+    refresh_token, jti_str, refresh_exp = issue_refresh_token(
+        user_id=str(user.id),
+        session_id=str(session.id),
+        session_family_id=str(session.session_family_id),
+        jti=str(initial_jti),
+    )
+    RefreshTokenRecord.objects.create(
+        session=session,
+        jti=jti_str,
+        expires_at=refresh_exp,
+    )
+    mfa_ts = int(mfa_verified_at.timestamp()) if mfa_verified_at is not None else None
+    access_token = issue_access_token(
+        user_id=str(user.id),
+        session_id=str(session.id),
+        amr=amr,
+        mfa_verified_at=mfa_ts,
+    )
+    return session, access_token, refresh_token
+
+
 def login_user(
     *,
     email: str,
     password: str,
     user_agent: str = "",
     ip_address: str = "",
-) -> tuple[User, UserSession, str, str]:
-    """Autentica usuario con control de fuerza bruta y emite sesión + par de tokens."""
+) -> dict:
+    """Autentica usuario con control de fuerza bruta y flujo MFA de 2 fases si aplica."""
     normalized_email = email.strip().lower()
     user = User.objects.filter(email=normalized_email).first()
 
@@ -148,34 +190,134 @@ def login_user(
             user.locked_until = None
             user.save(update_fields=["failed_login_attempts", "locked_until", "updated_at"])
 
-        now = timezone.now()
-        initial_jti = uuid.uuid4()
-        session = UserSession.objects.create(
+        verified_devices = list(
+            UserMFADevice.objects.filter(user=user, is_verified=True).values_list(
+                "device_type", flat=True
+            )
+        )
+        if verified_devices:
+            challenge_token = issue_mfa_challenge_token(
+                user_id=str(user.id),
+                user_agent=user_agent,
+                ip_hash=_hash_ip(ip_address),
+            )
+            record_audit_event(
+                "auth.login.mfa_challenge",
+                actor=user,
+                resource_type="user",
+                resource_id=str(user.id),
+                metadata={"methods": sorted(set(verified_devices))},
+            )
+            return {
+                "mfa_required": True,
+                "mfa_challenge_token": challenge_token,
+                "methods": sorted(set(verified_devices)),
+                "user": user,
+            }
+
+        session, access_token, refresh_token = create_session_for_user(
             user=user,
-            current_jti=initial_jti,
-            user_agent=user_agent[:255],
-            ip_hash=_hash_ip(ip_address),
-            absolute_expires_at=now + SESSION_ABSOLUTE_TTL,
+            user_agent=user_agent,
+            ip_address=ip_address,
+            amr=["pwd"],
         )
-        refresh_token, jti_str, refresh_exp = issue_refresh_token(
-            user_id=str(user.id),
-            session_id=str(session.id),
-            session_family_id=str(session.session_family_id),
-            jti=str(initial_jti),
-        )
-        RefreshTokenRecord.objects.create(
-            session=session,
-            jti=jti_str,
-            expires_at=refresh_exp,
-        )
-        access_token = issue_access_token(user_id=str(user.id), session_id=str(session.id))
         record_audit_event(
             "auth.login.success",
             actor=user,
             resource_type="session",
             resource_id=str(session.id),
         )
-        return user, session, access_token, refresh_token
+        return {
+            "mfa_required": False,
+            "user": user,
+            "session": session,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+        }
+
+
+def verify_mfa_login_challenge(
+    *,
+    mfa_challenge_token: str,
+    code: str = "",
+    recovery_code: str = "",
+    webauthn_assertion: dict | None = None,
+    user_agent: str = "",
+    ip_address: str = "",
+) -> tuple[User, UserSession, str, str]:
+    """Completa la fase 2 del login validando TOTP, código de respaldo o Passkey."""
+    from apps.identity.mfa import verify_user_mfa_factor
+
+    try:
+        payload = decode_token(mfa_challenge_token, expected_type="mfa_challenge")
+    except jwt.PyJWTError as exc:
+        raise AuthenticationFailed("Challenge MFA inválido o expirado.") from exc
+
+    user = User.objects.filter(id=payload.get("sub"), is_active=True).first()
+    if user is None:
+        raise AuthenticationFailed("Usuario no válido.")
+
+    method = verify_user_mfa_factor(
+        user=user,
+        code=code,
+        recovery_code=recovery_code,
+        webauthn_assertion=webauthn_assertion,
+        purpose="auth",
+    )
+    now = timezone.now()
+    session, access_token, refresh_token = create_session_for_user(
+        user=user,
+        user_agent=user_agent,
+        ip_address=ip_address,
+        amr=["pwd", method],
+        mfa_verified_at=now,
+    )
+    record_audit_event(
+        "auth.login.mfa_verified",
+        actor=user,
+        resource_type="session",
+        resource_id=str(session.id),
+        metadata={"method": method},
+    )
+    return user, session, access_token, refresh_token
+
+
+def perform_step_up_verification(
+    *,
+    user: User,
+    session: UserSession,
+    code: str = "",
+    recovery_code: str = "",
+    webauthn_assertion: dict | None = None,
+) -> tuple[str, int]:
+    """Eleva la sesión actual con verificación MFA reciente (Step-Up <= 5 min)."""
+    from apps.identity.mfa import verify_user_mfa_factor
+
+    method = verify_user_mfa_factor(
+        user=user,
+        code=code,
+        recovery_code=recovery_code,
+        webauthn_assertion=webauthn_assertion,
+        purpose="auth",
+    )
+    now = timezone.now()
+    session.mfa_verified_at = now
+    session.save(update_fields=["mfa_verified_at", "updated_at"])
+    verified_ts = int(now.timestamp())
+    access_token = issue_access_token(
+        user_id=str(user.id),
+        session_id=str(session.id),
+        amr=["pwd", method],
+        mfa_verified_at=verified_ts,
+    )
+    record_audit_event(
+        "auth.step_up.verified",
+        actor=user,
+        resource_type="session",
+        resource_id=str(session.id),
+        metadata={"method": method},
+    )
+    return access_token, verified_ts
 
 
 def refresh_session(*, raw_refresh_token: str) -> tuple[UserSession, str, str]:
@@ -254,9 +396,15 @@ def refresh_session(*, raw_refresh_token: str) -> tuple[UserSession, str, str]:
                     session.last_seen_at = now
                     session.save(update_fields=["current_jti", "last_seen_at", "updated_at"])
 
+                    mfa_ts = (
+                        int(session.mfa_verified_at.timestamp())
+                        if session.mfa_verified_at is not None
+                        else None
+                    )
                     new_access = issue_access_token(
                         user_id=str(session.user_id),
                         session_id=str(session.id),
+                        mfa_verified_at=mfa_ts,
                     )
                     return session, new_access, new_refresh
 
