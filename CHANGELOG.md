@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Fase 6: Integrations y Conectores Seguros
+
+### Añadido
+- Backend `apps/integrations/`: modelos `Integration`, `WebhookEndpoint` y `WebhookDeliveryLog` con PostgreSQL RLS (`0002_enable_rls`), cifrado autenticado `AES-256-GCM` con AAD multi-tenant y rotación de claves, protección SSRF estricta con pinning de IP TLS y verificación de webhooks HMAC-SHA256 con ventana anti-replay.
+- Conexión real de nodos `HTTP Request`, `Webhook` y `Send Email` en `apps/execution/engine.py` mediante `apps/integrations/connectors.py`.
+- Frontend `IntegrationsPage` (`/integrations`): gestión de conectores cifrados, pruebas de conectividad, rotación de secretos, endpoints webhook entrantes HMAC e historial de entregas.
+- Pruebas (`test_integrations.py`, `IntegrationsPage.test.tsx`) y documentación en [integrations.md](docs/api/integrations.md).
+
 ## [No publicado] — Fase 5: Execution Engine y Execution Center
 
 ### Añadido
