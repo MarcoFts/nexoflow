@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from apps.core.middleware import get_correlation_id
+from apps.core.observability import get_span_id, get_trace_id
 
 # Patrones de claves o fragmentos que nunca deben quedar expuestos en logs
 SENSITIVE_KEYS = frozenset(
@@ -54,10 +55,12 @@ def redact_value(value: Any, key: str | None = None) -> Any:
 
 
 class CorrelationIdFilter(logging.Filter):
-    """Inyecta correlation_id en cada registro de log."""
+    """Inyecta correlation_id, trace_id y span_id en cada registro de log."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         record.correlation_id = get_correlation_id() or "-"
+        record.trace_id = get_trace_id() or "-"
+        record.span_id = get_span_id() or "-"
         return True
 
 
@@ -83,6 +86,7 @@ class JsonLogFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "correlation_id": getattr(record, "correlation_id", "-"),
+            "trace_id": getattr(record, "trace_id", "-"),
             "message": redact_value(record.getMessage()),
         }
         if record.exc_info:

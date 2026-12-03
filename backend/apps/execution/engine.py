@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.audit.services import record_audit_event
 from apps.core.logging import redact_value
+from apps.core.metrics import adjust_dlq_pending, inc_workflow_execution, observe_node_duration
 from apps.core.tenancy import tenant_transaction
 from apps.execution.events import publish_execution_event
 from apps.execution.models import (
@@ -447,6 +448,7 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                 node_exec.output_json = safe_output
                 node_exec.finished_at = node_end
                 node_exec.duration_ms = max(0, int((node_end - node_start).total_seconds() * 1000))
+                observe_node_duration(node_type.value, node_exec.duration_ms / 1000.0)
                 node_exec.save(
                     update_fields=[
                         "status",
@@ -511,6 +513,7 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                 event_type="execution.finished",
                 payload={"status": str(final_status), "duration_ms": execution.duration_ms},
             )
+            inc_workflow_execution(str(final_status))
             return execution
         except Exception as exc:
             finished_at = timezone.now()
@@ -560,6 +563,8 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                     "updated_at",
                 ]
             )
+            inc_workflow_execution(str(ExecutionStatus.FAILED))
+            adjust_dlq_pending(1)
             DeadLetterEvent.objects.update_or_create(
                 organization=execution.organization,
                 execution=execution,

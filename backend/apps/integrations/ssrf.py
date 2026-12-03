@@ -230,6 +230,9 @@ def enforce_organization_egress_policy(
         resource_type="egress",
         metadata={"hostname": hostname, "port": port, "url": url[:500]},
     )
+    from apps.core.metrics import inc_egress_blocked
+
+    inc_egress_blocked()
     raise EgressBlockedError(
         f"Dominio bloqueado por el Egress Firewall de la organización: {hostname}:{port}"
     )

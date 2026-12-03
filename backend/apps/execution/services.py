@@ -10,6 +10,8 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record_audit_event
 from apps.core.logging import redact_value
+from apps.core.metrics import adjust_dlq_pending
+from apps.core.observability import get_traceparent
 from apps.core.tenancy import tenant_transaction
 from apps.execution.models import (
     DeadLetterEvent,
@@ -80,7 +82,10 @@ def start_workflow_execution(
         )
         org_id_str = str(organization.id)
         exec_id_str = str(execution.id)
-        transaction.on_commit(lambda: execute_workflow_task.delay(org_id_str, exec_id_str))
+        active_traceparent = get_traceparent()
+        transaction.on_commit(
+            lambda: execute_workflow_task.delay(org_id_str, exec_id_str, active_traceparent)
+        )
 
         # Si el workflow tiene Shadow Mode activo, lanzar ejecución en sombra muestreada
         if (
@@ -101,7 +106,9 @@ def start_workflow_execution(
                 triggered_by=actor,
             )
             shadow_id_str = str(shadow_exec.id)
-            transaction.on_commit(lambda: execute_workflow_task.delay(org_id_str, shadow_id_str))
+            transaction.on_commit(
+                lambda: execute_workflow_task.delay(org_id_str, shadow_id_str, active_traceparent)
+            )
 
         return execution, True
 
@@ -314,7 +321,7 @@ def record_dead_letter_event(
                 )
                 return existing
 
-        return DeadLetterEvent.objects.create(
+        dlq = DeadLetterEvent.objects.create(
             organization=organization,
             source_type=source_type,
             workflow=workflow,
@@ -325,6 +332,8 @@ def record_dead_letter_event(
             attempt_count=1,
             status=DeadLetterStatus.PENDING,
         )
+        adjust_dlq_pending(1)
+        return dlq
 
 
 def replay_dead_letter_event(
@@ -361,6 +370,7 @@ def replay_dead_letter_event(
                 "updated_at",
             ]
         )
+        adjust_dlq_pending(-1)
         record_audit_event(
             "dlq.replayed",
             organization=organization,
@@ -412,6 +422,7 @@ def discard_dead_letter_event(
         event.resolved_by = actor
         event.resolved_at = timezone.now()
         event.save(update_fields=["status", "resolved_by", "resolved_at", "updated_at"])
+        adjust_dlq_pending(-1)
         record_audit_event(
             "dlq.discarded",
             organization=organization,

@@ -6,6 +6,8 @@ from contextvars import ContextVar
 
 from django.http import HttpRequest, HttpResponse
 
+from apps.core.observability import format_traceparent, trace_context
+
 # Variable de contexto segura por hilo/corutina para propagar el correlation_id a los logs
 _correlation_id_ctx: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 
@@ -30,7 +32,16 @@ class CorrelationIdMiddleware:
 
         token = _correlation_id_ctx.set(correlation_id)
         try:
-            response = self.get_response(request)
+            with trace_context(request.headers.get("traceparent")) as (trace_id, span_id):
+                request.trace_id = trace_id  # type: ignore[attr-defined]
+                request.span_id = span_id  # type: ignore[attr-defined]
+                request.traceparent = (  # type: ignore[attr-defined]
+                    format_traceparent(trace_id, span_id) if trace_id and span_id else None
+                )
+                response = self.get_response(request)
+                if trace_id and span_id:
+                    response["traceparent"] = format_traceparent(trace_id, span_id)
+                    response["X-Trace-ID"] = trace_id
         finally:
             _correlation_id_ctx.reset(token)
 

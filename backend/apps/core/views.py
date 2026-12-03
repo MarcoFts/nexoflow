@@ -1,10 +1,12 @@
 """Vistas del módulo transversal core de NexoFlow."""
 
+import hmac
 import logging
 
 import redis
 from django.conf import settings
 from django.db import connection
+from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -13,6 +15,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.crypto import EnvKeyProvider
+from apps.core.metrics import render_prometheus_metrics
+from apps.core.observability import is_otel_enabled
 
 logger = logging.getLogger("nexoflow.health")
 
@@ -74,6 +78,10 @@ class HealthCheckView(APIView):
                 "database": db_status,
                 "redis": redis_status,
             },
+            "observability": {
+                "otel_enabled": is_otel_enabled(),
+                "metrics_endpoint": "/api/v1/metrics/",
+            },
         }
         http_status = status.HTTP_200_OK if healthy else status.HTTP_503_SERVICE_UNAVAILABLE
         return Response(payload, status=http_status)
@@ -125,4 +133,44 @@ class ReadinessCheckView(APIView):
         return Response(
             payload,
             status=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+class MetricsView(APIView):
+    """Expone métricas Prometheus 0.0.4 protegidas por token, Platform Admin o red local."""
+
+    permission_classes = [AllowAny]
+
+    def _is_authorized(self, request: Request) -> bool:
+        user = getattr(request, "user", None)
+        if user and user.is_authenticated and getattr(user, "is_platform_admin", False):
+            return True
+
+        configured_token = getattr(settings, "NEXOFLOW_METRICS_TOKEN", "")
+        if configured_token:
+            auth_hdr = str(request.headers.get("Authorization", ""))
+            bearer = auth_hdr[7:].strip() if auth_hdr.lower().startswith("bearer ") else ""
+            header_tok = str(request.headers.get("X-Metrics-Token", "")).strip()
+            candidate = bearer or header_tok
+            return bool(candidate and hmac.compare_digest(candidate, configured_token))
+
+        if settings.DEBUG:
+            remote_addr = str(request.META.get("REMOTE_ADDR", "")).strip()
+            host = request.get_host().split(":", 1)[0].lower()
+            return remote_addr in {"127.0.0.1", "::1"} or host in {"localhost", "testserver"}
+
+        return False
+
+    @extend_schema(summary="Métricas Prometheus", tags=["System"])
+    def get(self, request: Request) -> HttpResponse:
+        if not self._is_authorized(request):
+            return HttpResponse(
+                "Acceso denegado a métricas.",
+                status=status.HTTP_403_FORBIDDEN,
+                content_type="text/plain; charset=utf-8",
+            )
+        return HttpResponse(
+            render_prometheus_metrics(),
+            status=status.HTTP_200_OK,
+            content_type="text/plain; version=0.0.4; charset=utf-8",
         )
