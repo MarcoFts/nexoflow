@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Fase 5: Execution Engine y Execution Center
+
+### Añadido
+- Backend `apps/execution/`: modelos `WorkflowExecution` y `NodeExecution` con PostgreSQL RLS (`0002_enable_rls`), motor DAG seguro sin `eval`/`exec` con evaluación declarativa de `Condition` y `Transform Data`, idempotencia por petición y por nodo, pausas `waiting_approval`, cancelación, reintentos y tarea Celery `execution.execute_workflow`.
+- Métricas reales de ejecuciones y duración media conectadas en `apps/analytics/`.
+- Frontend `ExecutionsPage` (Execution Center con filtros, trazabilidad por nodo, Cancelar y Reintentar) y botón **Ejecutar** en `FlowBuilderPage`.
+- Pruebas (`test_execution.py`, `ExecutionsPage.test.tsx`) y documentación en [executions.md](docs/api/executions.md).
+
 ## [No publicado] — Fase 4: Workflows y Flow Builder
 
 ### Añadido
