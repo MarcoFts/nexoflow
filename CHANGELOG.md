@@ -1,0 +1,41 @@
+# Registro de Cambios (CHANGELOG)
+
+Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
+
+## [No publicado] — Fase 4: Workflows y Flow Builder
+
+### Añadido
+- Backend `apps/workflows/`: modelos `Workflow` y `WorkflowVersion` inmutable con aislamiento PostgreSQL RLS (`0002_enable_rls`), catálogo de los 10 tipos de nodos con esquemas Pydantic v2 declarativos (sin `eval`/`exec`), validador DAG (algoritmo de Kahn, alcanzabilidad desde `Trigger`, validación de contratos) y endpoints versionados.
+- Integración de `total_workflows` real en `apps/analytics/`.
+- Frontend: `@xyflow/react@13.0.3`, listado `WorkflowsListPage` y editor visual `FlowBuilderPage` con paleta de 10 nodos, inspector de parámetros/variables/historial, validación DAG en vivo y guardado de versiones inmutables.
+- Pruebas automatizadas (`test_workflows.py`, `WorkflowsPage.test.tsx`) y documentación en [workflows.md](docs/api/workflows.md).
+
+## [No publicado] — Fase 3: Dashboard y Experiencia Base
+
+### Añadido
+- Backend `apps/analytics/`: endpoint `GET /api/v1/organizations/<uuid:org_id>/dashboard/` con métricas del tenant, consumo de recursos y actividad reciente filtrada por RBAC y contexto RLS.
+- Frontend `AuthContext` + `apiClient` con `access_token` en memoria, restauración silenciosa por cookie `HttpOnly` y envío automático de `X-CSRFToken`.
+- Sistema de diseño base (`Button`, `Card`, `Input`, `MetricCard`, `FeedbackStates`, `OrganizationSwitcher`) y `AppShell` SaaS responsive con los 10 módulos de navegación oficiales.
+- Vistas de autenticación (`Login`, `Register`, `ForgotPassword`), onboarding de organización, `Overview` conectado a datos reales, `Team & Members` y `Settings` (sesiones + salud de infraestructura).
+- Pruebas unitarias y de integración (`test_analytics_dashboard.py`, `LoginPage.test.tsx`, `DashboardPage.test.tsx`, `AppShellNavigation.test.tsx`).
+
+## [No publicado] — Fase 2: Identidad y Organizaciones
+
+### Añadido
+- Módulo `apps/identity/`: modelo `User` por correo, registro con verificación de correo, login con protección contra fuerza bruta, sesiones `UserSession` con expiración absoluta de 30 días, JWT de acceso (15 min) + cookie `HttpOnly` refresh rotativa (7 días) con detección de replay, protección CSRF explícita y recuperación de contraseña.
+- Módulo `apps/organizations/`: modelos `Organization` y `Membership`, RBAC de 6 roles (`Platform Admin`, `Owner`, `Admin`, `Developer`, `Operator`, `Viewer`), protección del último `Owner` y validación backend anti-IDOR.
+- Módulo `apps/audit/` y `apps/core/rls.py`: modelo `AuditLog` con sanitización automática de secretos y políticas PostgreSQL Row-Level Security (`FORCE ROW LEVEL SECURITY`) activadas en migración `audit.0003_enable_rls`.
+- Pruebas automatizadas de identidad, RBAC, aislamiento multiempresa y RLS real en PostgreSQL.
+- Documentación de API en [auth-and-organizations.md](docs/api/auth-and-organizations.md).
+
+## [No publicado] — Fase 1: Fundamentos e Infraestructura
+
+### Añadido
+- Estructura base de monolito modular (`backend/apps/core/` y `frontend/dashboard/`).
+- Backend con Python 3.12, Django 5.2.20, DRF 3.18.3, drf-spectacular 0.30.0 y Celery 5.7.0.
+- Endpoint `/api/v1/health/` con verificación real de PostgreSQL y Redis + trazabilidad `X-Correlation-ID`.
+- Utilidades transversales de multi-tenancy transaccional (`tenant_transaction`), cifrado autenticado `AES-256-GCM` con rotación de claves y logging JSON con redacción de secretos.
+- Frontend inicial con React 19, TypeScript estricto, Vite, Tailwind CSS v4 y TanStack Query.
+- Entornos Docker separados para desarrollo (`docker-compose.yml`), producción (`docker-compose.prod.yml`) y pruebas (`docker-compose.test.yml`).
+- Pipeline CI inicial en GitHub Actions y documentación base (ADRs, guías de Docker y desarrollo).
+- Ecosistema de Skills en `.agents/skills/` con registro auditado.
