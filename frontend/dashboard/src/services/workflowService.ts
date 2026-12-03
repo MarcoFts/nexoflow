@@ -3,6 +3,7 @@ import type {
   NodeTypeCatalogItem,
   WorkflowGraphDefinition,
   WorkflowScheduleRecord,
+  WorkflowShadowReport,
   WorkflowStatus,
   WorkflowSummary,
   WorkflowValidationResult,
@@ -199,6 +200,51 @@ export function deleteWorkflowSchedule(
     `/organizations/${orgId}/workflows/${workflowId}/schedules/${scheduleId}/`,
     {
       method: "DELETE",
+    },
+  );
+}
+
+/**
+ * Configura la versión sombra y el porcentaje de muestreo de un workflow.
+ */
+export function configureWorkflowShadow(
+  orgId: string,
+  workflowId: string,
+  payload: { shadow_version_id: string | null; shadow_sample_rate: number },
+): Promise<{ workflow: WorkflowSummary }> {
+  return apiRequest<{ workflow: WorkflowSummary }>(
+    `/organizations/${orgId}/workflows/${workflowId}/shadow/`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+/**
+ * Obtiene métricas comparadas Live vs Shadow y pares con diff JSON.
+ */
+export function fetchWorkflowShadowReport(
+  orgId: string,
+  workflowId: string,
+): Promise<WorkflowShadowReport> {
+  return apiRequest<WorkflowShadowReport>(
+    `/organizations/${orgId}/workflows/${workflowId}/shadow-report/`,
+  );
+}
+
+/**
+ * Promueve la versión sombra a nueva versión de producción.
+ */
+export function promoteWorkflowShadow(
+  orgId: string,
+  workflowId: string,
+): Promise<{ workflow: WorkflowSummary; version: WorkflowVersion }> {
+  return apiRequest<{ workflow: WorkflowSummary; version: WorkflowVersion }>(
+    `/organizations/${orgId}/workflows/${workflowId}/shadow/promote/`,
+    {
+      method: "POST",
+      body: JSON.stringify({}),
     },
   );
 }

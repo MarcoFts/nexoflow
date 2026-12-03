@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Database,
+  Link2,
   Play,
   Plus,
   RefreshCw,
@@ -21,6 +22,7 @@ import { OnboardingOrganizationPage } from "@/features/auth/OnboardingOrganizati
 import { ApiError } from "@/lib/apiClient";
 import {
   createDataPipeline,
+  createSignedApprovalLink,
   decideApproval,
   deleteDataPipeline,
   fetchApprovals,
@@ -41,6 +43,7 @@ export function DataEnginePage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [approvalComments, setApprovalComments] = useState<Record<string, string>>({});
+  const [signedLinks, setSignedLinks] = useState<Record<string, string>>({});
 
   // Formulario de pipeline declarativo
   const [pipelineName, setPipelineName] = useState("");
@@ -88,13 +91,25 @@ export function DataEnginePage() {
       setActionSuccess(
         data.approval.status === "approved"
           ? `Solicitud aprobada. Ejecución ${data.approval.execution_id} reanudada.`
-          : `Solicitud rechazada. Ejecución cancelada.`,
+          : data.approval.status === "pending"
+            ? `Voto registrado (${data.approval.decisions_json?.filter((d) => d.decision === "approved").length ?? 1}/${data.approval.required_approvals ?? 1} para quórum).`
+            : `Solicitud rechazada. Ejecución cancelada.`,
       );
       await refreshAll();
     },
     onError: (err) => {
       setActionSuccess(null);
       setActionError(err instanceof ApiError ? err.message : "No se pudo registrar la decisión.");
+    },
+  });
+
+  const signedLinkMutation = useMutation({
+    mutationFn: (approvalId: string) => createSignedApprovalLink(activeOrgId!, approvalId),
+    onSuccess: (data, approvalId) => {
+      setActionError(null);
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      setSignedLinks((prev) => ({ ...prev, [approvalId]: `${origin}${data.confirm_path}` }));
+      setActionSuccess("Enlace firmado de un solo uso generado.");
     },
   });
 
@@ -219,11 +234,23 @@ export function DataEnginePage() {
                     key={app.id}
                     className="space-y-3 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 p-3 text-xs"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-white">
                         {app.workflow_name} · {app.node_id}
                       </span>
-                      <StatusBadge status="degraded" label={`Rol: ${app.required_role}`} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(app.required_approvals ?? 1) > 1 && (
+                          <StatusBadge
+                            status="loading"
+                            label={`Quórum: ${
+                              app.decisions_json?.filter((d) => d.decision === "approved").length ??
+                              0
+                            }/${app.required_approvals}`}
+                          />
+                        )}
+                        {app.escalated_at && <StatusBadge status="error" label="SLA Escalado" />}
+                        <StatusBadge status="degraded" label={`Rol: ${app.required_role}`} />
+                      </div>
                     </div>
                     <p className="text-zinc-300">{app.instructions || "Revisar continuidad."}</p>
                     <Input
@@ -234,7 +261,7 @@ export function DataEnginePage() {
                         setApprovalComments((prev) => ({ ...prev, [app.id]: e.target.value }))
                       }
                     />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         onClick={() =>
                           decideMutation.mutate({ approvalId: app.id, decision: "approved" })
@@ -254,7 +281,20 @@ export function DataEnginePage() {
                         <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                         Rechazar
                       </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => signedLinkMutation.mutate(app.id)}
+                        loading={signedLinkMutation.isPending}
+                      >
+                        <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Enlace firmado
+                      </Button>
                     </div>
+                    {signedLinks[app.id] && (
+                      <div className="rounded border border-orange-500/30 bg-orange-500/10 p-2 font-mono text-[11px] break-all text-orange-200">
+                        {signedLinks[app.id]}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

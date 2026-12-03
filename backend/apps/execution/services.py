@@ -75,11 +75,34 @@ def start_workflow_execution(
                 "workflow_id": str(workflow.id),
                 "version": latest_version.version_number,
                 "idempotency_key": resolved_key,
+                "execution_mode": execution_mode,
             },
         )
         org_id_str = str(organization.id)
         exec_id_str = str(execution.id)
         transaction.on_commit(lambda: execute_workflow_task.delay(org_id_str, exec_id_str))
+
+        # Si el workflow tiene Shadow Mode activo, lanzar ejecución en sombra muestreada
+        if (
+            execution_mode == ExecutionMode.LIVE
+            and workflow.shadow_version_id is not None
+            and workflow.shadow_sample_rate > 0
+            and (execution.id.int % 100) < workflow.shadow_sample_rate
+        ):
+            shadow_exec = WorkflowExecution.objects.create(
+                organization=organization,
+                workflow=workflow,
+                workflow_version=workflow.shadow_version,
+                status=ExecutionStatus.PENDING,
+                execution_mode=ExecutionMode.SHADOW,
+                shadow_source_execution=execution,
+                idempotency_key=f"shadow:{execution.id}",
+                trigger_payload=safe_payload,
+                triggered_by=actor,
+            )
+            shadow_id_str = str(shadow_exec.id)
+            transaction.on_commit(lambda: execute_workflow_task.delay(org_id_str, shadow_id_str))
+
         return execution, True
 
 

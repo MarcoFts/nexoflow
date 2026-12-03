@@ -138,6 +138,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "workflows.dispatch_due_schedules",
         "schedule": 30.0,
     },
+    "check-approval-slas": {
+        "task": "notifications.check_approval_slas",
+        "schedule": 300.0,
+    },
 }
 
 # Configuración de Django REST Framework y OpenAPI

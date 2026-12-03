@@ -21,6 +21,11 @@ class ApprovalRequestSerializer(serializers.ModelSerializer):
             "workflow_name",
             "node_id",
             "required_role",
+            "required_approvals",
+            "decisions_json",
+            "escalation_role",
+            "escalate_after_hours",
+            "escalated_at",
             "instructions",
             "status",
             "expires_at",
@@ -34,6 +39,21 @@ class ApprovalRequestSerializer(serializers.ModelSerializer):
 class ApprovalDecisionSerializer(serializers.Serializer):
     """Valida la decisión humana sobre una solicitud pendiente."""
 
+    decision = serializers.ChoiceField(choices=["approved", "rejected"])
+    comment = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
+
+class SignedApprovalCreateSerializer(serializers.Serializer):
+    """Valida la emisión de un enlace firmado de aprobación para un usuario."""
+
+    intended_user_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    ttl_hours = serializers.IntegerField(default=24, min_value=1, max_value=168)
+
+
+class SignedApprovalDecisionSerializer(serializers.Serializer):
+    """Valida la confirmación explícita vía POST desde un enlace firmado."""
+
+    token = serializers.CharField(min_length=16, max_length=256)
     decision = serializers.ChoiceField(choices=["approved", "rejected"])
     comment = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
 

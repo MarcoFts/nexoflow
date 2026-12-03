@@ -6,6 +6,8 @@ from apps.intelligence.views import (
     AIPlaygroundView,
     AIProviderDeleteView,
     AIProviderListCreateView,
+    AIRoutingPolicyDeleteView,
+    AIRoutingPolicyListCreateView,
     AIUsageSummaryView,
     PromptTemplateListCreateView,
 )
@@ -16,6 +18,16 @@ urlpatterns = [
         "providers/<uuid:provider_id>/",
         AIProviderDeleteView.as_view(),
         name="ai-provider-delete",
+    ),
+    path(
+        "routing-policies/",
+        AIRoutingPolicyListCreateView.as_view(),
+        name="ai-routing-policy-list-create",
+    ),
+    path(
+        "routing-policies/<uuid:policy_id>/",
+        AIRoutingPolicyDeleteView.as_view(),
+        name="ai-routing-policy-delete",
     ),
     path("prompts/", PromptTemplateListCreateView.as_view(), name="ai-prompt-list-create"),
     path("usage/", AIUsageSummaryView.as_view(), name="ai-usage-summary"),

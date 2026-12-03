@@ -293,3 +293,154 @@ def delete_workflow_schedule(
             resource_type="workflow_schedule",
             resource_id=sid,
         )
+
+
+def configure_workflow_shadow(
+    *,
+    organization,
+    workflow: Workflow,
+    actor,
+    shadow_version_id=None,
+    shadow_sample_rate: int = 0,
+) -> Workflow:
+    """Asigna o desactiva la versión sombra y su tasa de muestreo porcentual."""
+    with tenant_transaction(organization.id):
+        shadow_ver = None
+        if shadow_version_id is not None:
+            shadow_ver = (
+                WorkflowVersion.objects.for_organization(organization.id)
+                .filter(workflow=workflow, id=shadow_version_id)
+                .first()
+            )
+            if shadow_ver is None:
+                raise ValidationError(
+                    {"shadow_version_id": "La versión sombra no pertenece a este workflow."}
+                )
+            if not shadow_ver.is_valid:
+                raise ValidationError(
+                    {"shadow_version_id": "La versión sombra debe ser estructuralmente válida."}
+                )
+
+        workflow.shadow_version = shadow_ver
+        workflow.shadow_sample_rate = shadow_sample_rate if shadow_ver is not None else 0
+        workflow.updated_by = actor
+        workflow.save(
+            update_fields=["shadow_version", "shadow_sample_rate", "updated_by", "updated_at"]
+        )
+        record_audit_event(
+            "workflow.shadow.configured",
+            organization=organization,
+            actor=actor,
+            resource_type="workflow",
+            resource_id=str(workflow.id),
+            metadata={
+                "shadow_version_id": str(shadow_ver.id) if shadow_ver else None,
+                "shadow_sample_rate": workflow.shadow_sample_rate,
+            },
+        )
+        return workflow
+
+
+def get_workflow_shadow_report(*, organization, workflow: Workflow) -> dict[str, Any]:
+    """Calcula métricas comparativas Live vs Shadow y diff de salidas JSON."""
+    from apps.execution.models import ExecutionMode, ExecutionStatus, WorkflowExecution
+
+    with tenant_transaction(organization.id):
+        shadow_qs = (
+            WorkflowExecution.objects.for_organization(organization.id)
+            .select_related("shadow_source_execution", "workflow_version")
+            .filter(
+                workflow=workflow,
+                execution_mode=ExecutionMode.SHADOW,
+                shadow_source_execution__isnull=False,
+            )
+            .order_by("-created_at")[:25]
+        )
+        shadow_list = list(shadow_qs)
+
+    pairs: list[dict[str, Any]] = []
+    live_latencies: list[int] = []
+    shadow_latencies: list[int] = []
+    live_ok = 0
+    shadow_ok = 0
+
+    for sh in shadow_list:
+        lv = sh.shadow_source_execution
+        if lv is None:
+            continue
+        if lv.status == ExecutionStatus.COMPLETED:
+            live_ok += 1
+        if sh.status == ExecutionStatus.COMPLETED:
+            shadow_ok += 1
+        live_latencies.append(lv.duration_ms)
+        shadow_latencies.append(sh.duration_ms)
+
+        lv_out = lv.output_json or {}
+        sh_out = sh.output_json or {}
+        all_keys = sorted(set(lv_out.keys()) | set(sh_out.keys()))
+        changed_keys = [k for k in all_keys if lv_out.get(k) != sh_out.get(k)]
+        pairs.append(
+            {
+                "live_execution_id": str(lv.id),
+                "shadow_execution_id": str(sh.id),
+                "live_status": lv.status,
+                "shadow_status": sh.status,
+                "live_duration_ms": lv.duration_ms,
+                "shadow_duration_ms": sh.duration_ms,
+                "changed_keys": changed_keys,
+                "live_output": lv_out,
+                "shadow_output": sh_out,
+                "created_at": sh.created_at.isoformat(),
+            }
+        )
+
+    total = len(pairs)
+    return {
+        "shadow_version_id": str(workflow.shadow_version_id)
+        if workflow.shadow_version_id
+        else None,
+        "shadow_sample_rate": workflow.shadow_sample_rate,
+        "summary": {
+            "total_pairs": total,
+            "live_success_rate": round((live_ok * 100.0) / total, 1) if total else 0.0,
+            "shadow_success_rate": round((shadow_ok * 100.0) / total, 1) if total else 0.0,
+            "live_avg_duration_ms": int(round(sum(live_latencies) / total)) if total else 0,
+            "shadow_avg_duration_ms": int(round(sum(shadow_latencies) / total)) if total else 0,
+        },
+        "pairs": pairs,
+    }
+
+
+def promote_workflow_shadow(*, organization, workflow: Workflow, actor) -> WorkflowVersion:
+    """Promueve la versión sombra creando una nueva versión inmutable en producción."""
+    if workflow.shadow_version is None:
+        raise ValidationError({"shadow_version": "El workflow no tiene versión sombra asignada."})
+
+    with tenant_transaction(organization.id):
+        source_ver = workflow.shadow_version
+        new_ver, validation = create_workflow_version(
+            organization=organization,
+            workflow=workflow,
+            actor=actor,
+            definition=source_ver.definition_json,
+            changelog=f"Promoción desde Shadow v{source_ver.version_number}",
+        )
+        if not validation["is_valid"]:
+            raise ValidationError({"shadow_version": "La versión sombra ya no es válida."})
+
+        workflow.refresh_from_db()
+        workflow.shadow_version = None
+        workflow.shadow_sample_rate = 0
+        workflow.updated_by = actor
+        workflow.save(
+            update_fields=["shadow_version", "shadow_sample_rate", "updated_by", "updated_at"]
+        )
+        record_audit_event(
+            "workflow.shadow.promoted",
+            organization=organization,
+            actor=actor,
+            resource_type="workflow",
+            resource_id=str(workflow.id),
+            metadata={"promoted_version_number": new_ver.version_number},
+        )
+        return new_ver

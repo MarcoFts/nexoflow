@@ -12,9 +12,12 @@ import { OnboardingOrganizationPage } from "@/features/auth/OnboardingOrganizati
 import { ApiError } from "@/lib/apiClient";
 import {
   createAIProvider,
+  createAIRoutingPolicy,
   createPromptTemplate,
   deleteAIProvider,
+  deleteAIRoutingPolicy,
   fetchAIProviders,
+  fetchAIRoutingPolicies,
   fetchAIUsageSummary,
   fetchPromptTemplates,
   runAIPlayground,
@@ -24,6 +27,7 @@ import type {
   AIPlaygroundResult,
   AIProviderType,
   AITaskType,
+  PIIProtectionMode,
 } from "@/types/intelligence";
 
 const SCHEMA_OPTIONS: AIOutputSchemaName[] = [
@@ -49,7 +53,16 @@ export function IntelligencePage() {
   const [outputSchema, setOutputSchema] = useState<AIOutputSchemaName>("ExtractionOutput");
   const [promptKey, setPromptKey] = useState("default_extract");
   const [inputText, setInputText] = useState("");
+  const [piiMode, setPiiMode] = useState<PIIProtectionMode | "">("");
+  const [cacheMode, setCacheMode] = useState<"" | "on" | "off">("");
   const [playgroundResult, setPlaygroundResult] = useState<AIPlaygroundResult | null>(null);
+
+  // Políticas de enrutamiento Multi-LLM
+  const [policyName, setPolicyName] = useState("");
+  const [primaryProviderId, setPrimaryProviderId] = useState("");
+  const [fallbackProviderId, setFallbackProviderId] = useState("");
+  const [policyPiiMode, setPolicyPiiMode] = useState<PIIProtectionMode>("vault_reversible");
+  const [policyCache, setPolicyCache] = useState(true);
 
   // Prompts versionados
   const [newPromptKey, setNewPromptKey] = useState("");
@@ -87,6 +100,12 @@ export function IntelligencePage() {
     enabled: Boolean(activeOrgId),
   });
 
+  const routingQuery = useQuery({
+    queryKey: ["organizations", activeOrgId, "intelligence", "routing"],
+    queryFn: () => fetchAIRoutingPolicies(activeOrgId!),
+    enabled: Boolean(activeOrgId),
+  });
+
   const refreshAll = async () => {
     await queryClient.invalidateQueries({
       queryKey: ["organizations", activeOrgId, "intelligence"],
@@ -94,13 +113,21 @@ export function IntelligencePage() {
   };
 
   const playgroundMutation = useMutation({
-    mutationFn: () =>
-      runAIPlayground(activeOrgId!, {
+    mutationFn: () => {
+      const payload: Parameters<typeof runAIPlayground>[1] = {
         task_type: taskType,
         text: inputText,
         prompt_template_key: promptKey.trim() || "default_extract",
         output_schema_name: outputSchema,
-      }),
+      };
+      if (piiMode) {
+        payload.pii_protection_mode = piiMode;
+      }
+      if (cacheMode) {
+        payload.use_cache = cacheMode === "on";
+      }
+      return runAIPlayground(activeOrgId!, payload);
+    },
     onSuccess: async (data) => {
       setActionError(null);
       setActionSuccess("Inferencia validada estrictamente contra el esquema Pydantic.");
@@ -172,6 +199,34 @@ export function IntelligencePage() {
     },
   });
 
+  const createPolicyMutation = useMutation({
+    mutationFn: () =>
+      createAIRoutingPolicy(activeOrgId!, {
+        name: policyName.trim(),
+        primary_provider_id: primaryProviderId || providersQuery.data?.providers?.[0]?.id || "",
+        fallback_provider_ids: fallbackProviderId ? [fallbackProviderId] : [],
+        pii_protection_mode: policyPiiMode,
+        enable_cache: policyCache,
+        is_default: true,
+      }),
+    onSuccess: async () => {
+      setActionError(null);
+      setActionSuccess("Política de enrutamiento Multi-LLM creada.");
+      setPolicyName("");
+      await refreshAll();
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "No se pudo crear la política.");
+    },
+  });
+
+  const deletePolicyMutation = useMutation({
+    mutationFn: (policyId: string) => deleteAIRoutingPolicy(activeOrgId!, policyId),
+    onSuccess: async () => {
+      await refreshAll();
+    },
+  });
+
   if (!activeOrgId) {
     return <OnboardingOrganizationPage />;
   }
@@ -179,6 +234,7 @@ export function IntelligencePage() {
   const summary = usageQuery.data?.summary;
   const providers = providersQuery.data?.providers ?? [];
   const prompts = promptsQuery.data?.prompts ?? [];
+  const routingPolicies = routingQuery.data?.routing_policies ?? [];
 
   const handlePlaygroundSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -314,6 +370,43 @@ export function IntelligencePage() {
               />
             </div>
 
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <label htmlFor="ai-pii-select" className="block text-xs font-medium text-zinc-300">
+                  PII Vault (Privacidad IA)
+                </label>
+                <select
+                  id="ai-pii-select"
+                  value={piiMode}
+                  onChange={(e) => setPiiMode(e.target.value as PIIProtectionMode | "")}
+                  className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
+                >
+                  <option value="">Según política activa</option>
+                  <option value="vault_reversible">PII Vault Reversible (AES-256-GCM)</option>
+                  <option value="mask_irreversible">Enmascaramiento Irreversible</option>
+                  <option value="off">Desactivado</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="ai-cache-select"
+                  className="block text-xs font-medium text-zinc-300"
+                >
+                  Caché por hash normalizado
+                </label>
+                <select
+                  id="ai-cache-select"
+                  value={cacheMode}
+                  onChange={(e) => setCacheMode(e.target.value as "" | "on" | "off")}
+                  className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
+                >
+                  <option value="">Según política activa</option>
+                  <option value="on">Activar caché normalizada</option>
+                  <option value="off">Desactivar caché</option>
+                </select>
+              </div>
+            </div>
+
             <div className="space-y-1.5">
               <label
                 htmlFor="ai-input-textarea"
@@ -346,7 +439,24 @@ export function IntelligencePage() {
                   Tokens: {playgroundResult.usage.total_tokens} · Costo: $
                   {playgroundResult.usage.estimated_cost_usd}
                 </span>
-                <StatusBadge status="ok" label="Validado Pydantic" />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {playgroundResult.usage.cache_hit && (
+                    <StatusBadge status="ok" label="Cache Hit" />
+                  )}
+                  {playgroundResult.usage.fallback_used && (
+                    <StatusBadge status="degraded" label="Fallback Activado" />
+                  )}
+                  {playgroundResult.usage.pii_entities_protected &&
+                    Object.keys(playgroundResult.usage.pii_entities_protected).length > 0 && (
+                      <StatusBadge
+                        status="ok"
+                        label={`PII protegido: ${Object.values(
+                          playgroundResult.usage.pii_entities_protected,
+                        ).reduce((a, b) => a + b, 0)}`}
+                      />
+                    )}
+                  <StatusBadge status="ok" label="Validado Pydantic" />
+                </div>
               </div>
               <pre className="overflow-x-auto rounded bg-[#121215] p-3 text-[11px] text-emerald-200">
                 {JSON.stringify(playgroundResult.structured_result, null, 2)}
@@ -560,6 +670,117 @@ export function IntelligencePage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Enrutamiento Multi-LLM, Fallback & PII Vault */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Enrutamiento Multi-LLM, Fallback &amp; PII Vault</CardTitle>
+          <CardDescription>
+            Configura proveedor primario, respaldo automático con Circuit Breaker, caché y PII
+            Vault. Aciertos de caché (30d): {summary?.cache_hits ?? 0} · Entidades PII protegidas:{" "}
+            {summary?.pii_entities_total ?? 0} · Ahorro estimado: $
+            {summary?.estimated_savings_usd ?? "0.000000"}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-4">
+            <Input
+              label="Nombre de política"
+              placeholder="Producción Resiliente"
+              value={policyName}
+              onChange={(e) => setPolicyName(e.target.value)}
+            />
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-zinc-300">Proveedor primario</label>
+              <select
+                value={primaryProviderId || providers[0]?.id || ""}
+                onChange={(e) => setPrimaryProviderId(e.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white"
+              >
+                {providers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-zinc-300">Fallback opcional</label>
+              <select
+                value={fallbackProviderId}
+                onChange={(e) => setFallbackProviderId(e.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white"
+              >
+                <option value="">Sin fallback</option>
+                {providers.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-zinc-300">PII Vault</label>
+              <select
+                value={policyPiiMode}
+                onChange={(e) => setPolicyPiiMode(e.target.value as PIIProtectionMode)}
+                className="w-full rounded-lg border border-white/15 bg-[#121215] px-3 py-2 text-sm text-white"
+              >
+                <option value="vault_reversible">Reversible</option>
+                <option value="mask_irreversible">Irreversible</option>
+                <option value="off">Desactivado</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-xs text-zinc-300">
+              <input
+                type="checkbox"
+                checked={policyCache}
+                onChange={(e) => setPolicyCache(e.target.checked)}
+                className="h-4 w-4 rounded accent-orange-500"
+              />
+              Activar caché normalizada (3600 s)
+            </label>
+            <Button
+              onClick={() => createPolicyMutation.mutate()}
+              loading={createPolicyMutation.isPending}
+              disabled={!policyName.trim() || providers.length === 0}
+            >
+              <Plus className="h-4 w-4" />
+              Guardar política de enrutamiento
+            </Button>
+          </div>
+
+          {routingPolicies.length > 0 && (
+            <ul className="divide-y divide-slate-800 rounded-lg border border-white/[0.08] text-xs">
+              {routingPolicies.map((pol) => (
+                <li key={pol.id} className="flex items-center justify-between px-3 py-2.5">
+                  <div>
+                    <p className="font-semibold text-white">
+                      {pol.name} · Primario: {pol.primary_provider_name}
+                    </p>
+                    <p className="text-zinc-400">
+                      PII: {pol.pii_protection_mode} · Caché:{" "}
+                      {pol.enable_cache ? "Activa" : "Desactivada"} · Fallbacks:{" "}
+                      {pol.fallback_provider_ids.length}
+                    </p>
+                  </div>
+                  <Button
+                    variant="danger"
+                    onClick={() => deletePolicyMutation.mutate(pol.id)}
+                    loading={deletePolicyMutation.isPending}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Eliminar
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
+  GitCompare,
   Play,
   Plus,
   Radio,
@@ -37,12 +38,15 @@ import { useExecutionStream } from "@/hooks/useExecutionStream";
 import { ApiError } from "@/lib/apiClient";
 import { executeWorkflow } from "@/services/executionService";
 import {
+  configureWorkflowShadow,
   createWorkflowSchedule,
   deleteWorkflowSchedule,
   fetchNodeTypeCatalog,
   fetchWorkflowDetail,
   fetchWorkflowSchedules,
+  fetchWorkflowShadowReport,
   fetchWorkflowVersions,
+  promoteWorkflowShadow,
   saveWorkflowVersion,
   updateWorkflow,
   updateWorkflowSchedule,
@@ -143,6 +147,9 @@ function FlowBuilderCanvas({
   const [schedName, setSchedName] = useState("");
   const [schedCron, setSchedCron] = useState("*/15 * * * *");
   const [schedTz, setSchedTz] = useState("America/Santiago");
+  const [shadowPanelOpen, setShadowPanelOpen] = useState(false);
+  const [shadowVerId, setShadowVerId] = useState<string>(workflow.shadow_version_id ?? "");
+  const [shadowRate, setShadowRate] = useState<string>(String(workflow.shadow_sample_rate ?? 0));
   const [actionError, setActionError] = useState<string | null>(null);
   const seqRef = useRef(initialElements.nodes.length + initialElements.edges.length + 1);
 
@@ -193,6 +200,46 @@ function FlowBuilderCanvas({
       await queryClient.invalidateQueries({
         queryKey: ["organizations", orgId, "workflows"],
       });
+    },
+  });
+
+  const shadowReportQuery = useQuery({
+    queryKey: ["organizations", orgId, "workflows", workflow.id, "shadow-report"],
+    queryFn: () => fetchWorkflowShadowReport(orgId, workflow.id),
+    enabled: shadowPanelOpen,
+  });
+
+  const saveShadowMutation = useMutation({
+    mutationFn: () =>
+      configureWorkflowShadow(orgId, workflow.id, {
+        shadow_version_id: shadowVerId || null,
+        shadow_sample_rate: Number(shadowRate) || 0,
+      }),
+    onSuccess: async () => {
+      setActionError(null);
+      await queryClient.invalidateQueries({
+        queryKey: ["organizations", orgId, "workflows"],
+      });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "No se pudo configurar Shadow Mode.");
+    },
+  });
+
+  const promoteShadowMutation = useMutation({
+    mutationFn: () => promoteWorkflowShadow(orgId, workflow.id),
+    onSuccess: async () => {
+      setActionError(null);
+      setShadowVerId("");
+      setShadowRate("0");
+      await queryClient.invalidateQueries({
+        queryKey: ["organizations", orgId, "workflows"],
+      });
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof ApiError ? err.message : "No se pudo promover la versión sombra.",
+      );
     },
   });
 
@@ -373,6 +420,10 @@ function FlowBuilderCanvas({
             <CalendarClock className="h-4 w-4" />
             Programar (Cron)
           </Button>
+          <Button variant="secondary" onClick={() => setShadowPanelOpen((open) => !open)}>
+            <GitCompare className="h-4 w-4" />
+            Shadow Mode
+          </Button>
           <Button
             variant="secondary"
             onClick={() => executeMutation.mutate()}
@@ -483,6 +534,93 @@ function FlowBuilderCanvas({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {shadowPanelOpen && (
+        <div className="rounded-xl border border-white/[0.08] bg-[#121215]/90 p-4 text-xs">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-white">Shadow Mode &amp; A/B Diff</h2>
+              <p className="text-zinc-400">
+                Ejecuta una versión candidata en paralelo (dry-run en efectos externos) y compara
+                salidas contra producción.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Cerrar panel shadow"
+              onClick={() => setShadowPanelOpen(false)}
+              className="rounded-md p-1 text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-zinc-300">Versión sombra</label>
+              <select
+                value={shadowVerId}
+                onChange={(e) => setShadowVerId(e.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-[#0B0B0D] px-3 py-2 text-xs text-white"
+              >
+                <option value="">Desactivado</option>
+                {versions.map((ver) => (
+                  <option key={ver.id} value={ver.id}>
+                    v{ver.version_number} · {ver.changelog || "Sin nota"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Input
+              label="Muestreo (%)"
+              type="number"
+              min={0}
+              max={100}
+              value={shadowRate}
+              onChange={(e) => setShadowRate(e.target.value)}
+            />
+            <div className="flex items-end gap-2">
+              <Button
+                onClick={() => saveShadowMutation.mutate()}
+                loading={saveShadowMutation.isPending}
+              >
+                Guardar Shadow
+              </Button>
+              {workflow.shadow_version_id && (
+                <Button
+                  variant="secondary"
+                  onClick={() => promoteShadowMutation.mutate()}
+                  loading={promoteShadowMutation.isPending}
+                >
+                  Promover a producción
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {shadowReportQuery.data && (
+            <div className="mt-4 space-y-2 rounded-lg border border-white/[0.08] bg-[#0B0B0D]/60 p-3">
+              <p className="text-zinc-300">
+                Pares comparados: <strong>{shadowReportQuery.data.summary.total_pairs}</strong> ·
+                Éxito Live: {shadowReportQuery.data.summary.live_success_rate}% · Éxito Shadow:{" "}
+                {shadowReportQuery.data.summary.shadow_success_rate}% · Latencia promedio:{" "}
+                {shadowReportQuery.data.summary.live_avg_duration_ms} ms vs{" "}
+                {shadowReportQuery.data.summary.shadow_avg_duration_ms} ms
+              </p>
+              {shadowReportQuery.data.pairs.slice(0, 3).map((pair) => (
+                <div
+                  key={pair.shadow_execution_id}
+                  className="rounded border border-white/[0.06] bg-[#121215] p-2"
+                >
+                  <span className="text-zinc-300">
+                    Live ({pair.live_status}) vs Shadow ({pair.shadow_status}) · Claves distintas:{" "}
+                    {pair.changed_keys.length > 0 ? pair.changed_keys.join(", ") : "Ninguna"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -26,6 +26,14 @@ class AITaskType(models.TextChoices):
     TRANSFORM = "transform", "Transformar"
 
 
+class PIIProtectionMode(models.TextChoices):
+    """Modos de protección PII antes de enviar datos a modelos LLM."""
+
+    OFF = "off", "Desactivado"
+    MASK_IRREVERSIBLE = "mask_irreversible", "Enmascaramiento Irreversible"
+    VAULT_REVERSIBLE = "vault_reversible", "PII Vault Reversible (AES-256-GCM)"
+
+
 class AIProviderConfig(OrganizationScopedModel):
     """Configuración de proveedor LLM y presupuesto mensual por organización."""
 
@@ -42,6 +50,11 @@ class AIProviderConfig(OrganizationScopedModel):
     secret_key_version = models.CharField(max_length=32, blank=True, default="")
     is_default = models.BooleanField(default=False, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
+    pii_protection_mode = models.CharField(
+        max_length=24,
+        choices=PIIProtectionMode.choices,
+        default=PIIProtectionMode.OFF,
+    )
     monthly_token_budget = models.PositiveIntegerField(default=500000)
     monthly_cost_limit_usd = models.DecimalField(
         max_digits=10,
@@ -155,6 +168,14 @@ class AIUsageLog(OrganizationScopedModel):
     latency_ms = models.PositiveIntegerField(default=0)
     succeeded = models.BooleanField(default=True, db_index=True)
     injection_detected = models.BooleanField(default=False, db_index=True)
+    cache_hit = models.BooleanField(default=False, db_index=True)
+    fallback_used = models.BooleanField(default=False)
+    pii_entities_protected = models.JSONField(default=dict, blank=True)
+    estimated_savings_usd = models.DecimalField(
+        max_digits=10,
+        decimal_places=6,
+        default=Decimal("0.000000"),
+    )
     error_message = models.CharField(max_length=255, blank=True, default="")
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -175,3 +196,49 @@ class AIUsageLog(OrganizationScopedModel):
 
     def __str__(self) -> str:
         return f"{self.task_type} ({self.total_tokens} tok, ok={self.succeeded})"
+
+
+class AIRoutingPolicy(OrganizationScopedModel):
+    """Política de enrutamiento Multi-LLM, Fallback, PII Vault y caché por organización."""
+
+    name = models.CharField(max_length=120)
+    primary_provider = models.ForeignKey(
+        AIProviderConfig,
+        on_delete=models.CASCADE,
+        related_name="primary_routing_policies",
+    )
+    fallback_provider_ids = models.JSONField(default=list, blank=True)
+    pii_protection_mode = models.CharField(
+        max_length=24,
+        choices=PIIProtectionMode.choices,
+        default=PIIProtectionMode.VAULT_REVERSIBLE,
+    )
+    enable_cache = models.BooleanField(default=True)
+    cache_ttl_seconds = models.PositiveIntegerField(default=3600)
+    is_default = models.BooleanField(default=False, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_ai_routing_policies",
+    )
+
+    class Meta:
+        ordering = ["-is_default", "-updated_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "name"],
+                name="uniq_ai_routing_policy_name_per_org",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["organization", "is_active", "is_default"],
+                name="idx_airout_org_active_def",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.pii_protection_mode})"

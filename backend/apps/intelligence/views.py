@@ -10,11 +10,13 @@ from rest_framework.views import APIView
 
 from apps.core.tenancy import tenant_transaction
 from apps.intelligence.guardrails import AIQuotaExceededError, PromptInjectionError
-from apps.intelligence.models import AIProviderConfig, PromptTemplate
+from apps.intelligence.models import AIProviderConfig, AIRoutingPolicy, PromptTemplate
 from apps.intelligence.serializers import (
     AIPlaygroundSerializer,
     AIProviderConfigSerializer,
     AIProviderCreateSerializer,
+    AIRoutingPolicyCreateSerializer,
+    AIRoutingPolicySerializer,
     AIUsageLogSerializer,
     PromptTemplateCreateSerializer,
     PromptTemplateSerializer,
@@ -22,7 +24,9 @@ from apps.intelligence.serializers import (
 from apps.intelligence.services import (
     create_prompt_template,
     create_provider_config,
+    create_routing_policy,
     delete_provider_config,
+    delete_routing_policy,
     get_ai_usage_summary,
     run_ai_task,
 )
@@ -69,6 +73,7 @@ class AIProviderListCreateView(APIView):
             endpoint_url=serializer.validated_data.get("endpoint_url", ""),
             api_key=serializer.validated_data.get("api_key", ""),
             is_default=serializer.validated_data["is_default"],
+            pii_protection_mode=serializer.validated_data["pii_protection_mode"],
             monthly_token_budget=serializer.validated_data["monthly_token_budget"],
             monthly_cost_limit_usd=serializer.validated_data["monthly_cost_limit_usd"],
         )
@@ -194,6 +199,8 @@ class AIPlaygroundView(APIView):
                 output_schema_name=serializer.validated_data["output_schema_name"],
                 variables=serializer.validated_data.get("variables") or {},
                 provider_id=str(provider_id) if provider_id else None,
+                pii_protection_mode=serializer.validated_data.get("pii_protection_mode"),
+                use_cache=serializer.validated_data.get("use_cache"),
             )
         except PromptInjectionError as exc:
             return Response(
@@ -206,3 +213,71 @@ class AIPlaygroundView(APIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
         return Response(result, status=status.HTTP_200_OK)
+
+
+class AIRoutingPolicyListCreateView(APIView):
+    """Lista y crea políticas de enrutamiento Multi-LLM, Fallback y PII Vault."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+
+    @property
+    def required_permission(self) -> str:
+        """Exige workflows:read en lectura e integrations:manage en creación."""
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return "workflows:read"
+        return "integrations:manage"
+
+    @extend_schema(summary="Listar políticas de enrutamiento IA", tags=["Intelligence"])
+    def get(self, request: Request, org_id) -> Response:
+        """Lista las políticas de enrutamiento de la organización."""
+        with tenant_transaction(request.organization.id):
+            qs = (
+                AIRoutingPolicy.objects.for_organization(request.organization.id)
+                .select_related("primary_provider")
+                .order_by("-is_default", "-updated_at")
+            )
+            data = AIRoutingPolicySerializer(list(qs), many=True).data
+        return Response({"routing_policies": data}, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        request=AIRoutingPolicyCreateSerializer,
+        summary="Crear política de enrutamiento IA",
+        tags=["Intelligence"],
+    )
+    def post(self, request: Request, org_id) -> Response:
+        """Crea una nueva política con proveedor primario, fallbacks y PII Vault."""
+        serializer = AIRoutingPolicyCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        policy = create_routing_policy(
+            organization=request.organization,
+            actor=request.user,
+            **serializer.validated_data,
+        )
+        return Response(
+            {"routing_policy": AIRoutingPolicySerializer(policy).data},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AIRoutingPolicyDeleteView(APIView):
+    """Elimina una política de enrutamiento IA de la organización."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "integrations:manage"
+
+    @extend_schema(summary="Eliminar política de enrutamiento IA", tags=["Intelligence"])
+    def delete(self, request: Request, org_id, policy_id) -> Response:
+        """Elimina la política indicada dentro de la organización."""
+        policy = (
+            AIRoutingPolicy.objects.for_organization(request.organization.id)
+            .filter(id=policy_id)
+            .first()
+        )
+        if policy is None:
+            raise NotFound("Política de enrutamiento no encontrada en esta organización.")
+        delete_routing_policy(
+            organization=request.organization,
+            policy=policy,
+            actor=request.user,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -26,6 +26,14 @@ class Workflow(OrganizationScopedModel):
         default=WorkflowStatus.DRAFT,
     )
     current_version_number = models.PositiveIntegerField(default=1)
+    shadow_version = models.ForeignKey(
+        "WorkflowVersion",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="shadow_workflows",
+    )
+    shadow_sample_rate = models.PositiveSmallIntegerField(default=0)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

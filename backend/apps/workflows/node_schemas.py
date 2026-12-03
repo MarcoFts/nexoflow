@@ -101,6 +101,9 @@ class ApprovalConfig(StrictNodeConfig):
     approver_role: Literal["owner", "admin", "operator"] = "operator"
     instructions: str = Field(default="Revisar y aprobar la continuidad del flujo.", min_length=1)
     timeout_hours: int = Field(default=48, ge=1, le=720)
+    required_approvals: int = Field(default=1, ge=1, le=10)
+    escalation_role: Literal["owner", "admin"] | None = None
+    escalate_after_hours: int | None = Field(default=None, ge=1, le=720)
 
 
 class DelayConfig(StrictNodeConfig):

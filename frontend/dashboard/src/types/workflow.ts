@@ -57,6 +57,8 @@ export interface WorkflowSummary {
   description: string;
   status: WorkflowStatus;
   current_version_number: number;
+  shadow_version_id?: string | null;
+  shadow_sample_rate?: number;
   created_at: string;
   updated_at: string;
 }
@@ -93,4 +95,30 @@ export interface WorkflowScheduleRecord {
   last_execution_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface WorkflowShadowPair {
+  live_execution_id: string;
+  shadow_execution_id: string;
+  live_status: string;
+  shadow_status: string;
+  live_duration_ms: number;
+  shadow_duration_ms: number;
+  changed_keys: string[];
+  live_output: Record<string, unknown>;
+  shadow_output: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface WorkflowShadowReport {
+  shadow_version_id: string | null;
+  shadow_sample_rate: number;
+  summary: {
+    total_pairs: number;
+    live_success_rate: number;
+    shadow_success_rate: number;
+    live_avg_duration_ms: number;
+    shadow_avg_duration_ms: number;
+  };
+  pairs: WorkflowShadowPair[];
 }

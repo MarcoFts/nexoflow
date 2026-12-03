@@ -17,10 +17,12 @@ TENANT_RLS_TABLES: tuple[str, ...] = (
     "intelligence_aiproviderconfig",
     "intelligence_prompttemplate",
     "intelligence_aiusagelog",
+    "intelligence_airoutingpolicy",
     "data_engine_datapipeline",
     "data_engine_datapipelinerun",
     "notifications_approvalrequest",
     "notifications_notification",
+    "notifications_signedapprovaltoken",
     "billing_subscription",
     "billing_usagerecord",
 )

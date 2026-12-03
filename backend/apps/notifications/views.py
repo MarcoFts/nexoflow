@@ -1,10 +1,11 @@
 """Vistas API para aprobaciones Human-in-the-Loop y notificaciones."""
 
+from django.contrib.auth import get_user_model
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,8 +16,16 @@ from apps.notifications.serializers import (
     ApprovalDecisionSerializer,
     ApprovalRequestSerializer,
     NotificationSerializer,
+    SignedApprovalCreateSerializer,
+    SignedApprovalDecisionSerializer,
 )
-from apps.notifications.services import decide_approval_request, mark_notification_read
+from apps.notifications.services import (
+    consume_signed_approval_decision,
+    create_signed_approval_token,
+    decide_approval_request,
+    inspect_signed_approval_token,
+    mark_notification_read,
+)
 from apps.organizations.permissions import HasOrganizationPermission
 
 
@@ -116,6 +125,100 @@ class ApprovalDecideView(APIView):
         )
         updated.refresh_from_db()
         updated.execution.refresh_from_db()
+        return Response(
+            {"approval": ApprovalRequestSerializer(updated).data},
+            status=status.HTTP_200_OK,
+        )
+
+
+class ApprovalSignedLinkCreateView(APIView):
+    """Genera un enlace firmado de un solo uso para decidir una aprobación."""
+
+    permission_classes = [IsAuthenticated, HasOrganizationPermission]
+    required_permission = "approvals:decide"
+
+    @extend_schema(
+        request=SignedApprovalCreateSerializer,
+        summary="Generar enlace firmado de aprobación",
+        tags=["Approvals"],
+    )
+    def post(self, request: Request, org_id, approval_id) -> Response:
+        """Emite un token opaco de un solo uso y devuelve la ruta de confirmación."""
+        approval = (
+            ApprovalRequest.objects.for_organization(request.organization.id)
+            .filter(id=approval_id)
+            .first()
+        )
+        if approval is None:
+            raise NotFound("Solicitud de aprobación no encontrada en esta organización.")
+
+        serializer = SignedApprovalCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        intended_user_id = serializer.validated_data.get("intended_user_id")
+        if intended_user_id:
+            user_model = get_user_model()
+            intended_user = user_model.objects.filter(id=intended_user_id, is_active=True).first()
+            if intended_user is None:
+                raise NotFound("Usuario destino no encontrado.")
+        else:
+            intended_user = request.user
+
+        record, raw_token = create_signed_approval_token(
+            organization=request.organization,
+            approval=approval,
+            intended_user=intended_user,
+            actor=request.user,
+            ttl_hours=serializer.validated_data["ttl_hours"],
+        )
+        confirm_path = f"/approvals/confirm?org={request.organization.id}&token={raw_token}"
+        return Response(
+            {
+                "token": raw_token,
+                "expires_at": record.expires_at,
+                "confirm_path": confirm_path,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class SignedApprovalPublicView(APIView):
+    """Inspecciona (GET) y decide (POST) una aprobación mediante enlace firmado HMAC."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @extend_schema(summary="Inspeccionar enlace firmado de aprobación", tags=["Approvals"])
+    def get(self, request: Request, org_id) -> Response:
+        """Muestra resumen de la solicitud sin consumir el token (anti-scanner)."""
+        raw_token = request.query_params.get("token", "").strip()
+        if not raw_token:
+            raise NotFound("Token requerido.")
+        record = inspect_signed_approval_token(organization_id=org_id, raw_token=raw_token)
+        return Response(
+            {
+                "approval": ApprovalRequestSerializer(record.approval).data,
+                "intended_user_email": record.intended_user.email,
+                "expires_at": record.expires_at,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        request=SignedApprovalDecisionSerializer,
+        summary="Decidir aprobación mediante enlace firmado",
+        tags=["Approvals"],
+    )
+    def post(self, request: Request, org_id) -> Response:
+        """Consume el token de un solo uso y registra la decisión humana."""
+        serializer = SignedApprovalDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = consume_signed_approval_decision(
+            organization_id=org_id,
+            raw_token=serializer.validated_data["token"],
+            decision=serializer.validated_data["decision"],
+            comment=serializer.validated_data.get("comment", ""),
+        )
+        updated.refresh_from_db()
         return Response(
             {"approval": ApprovalRequestSerializer(updated).data},
             status=status.HTTP_200_OK,
