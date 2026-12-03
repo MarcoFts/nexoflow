@@ -7,7 +7,15 @@ from django.utils import timezone
 from apps.audit.services import record_audit_event
 from apps.core.logging import redact_value
 from apps.core.tenancy import tenant_transaction
-from apps.execution.models import ExecutionStatus, NodeExecution, WorkflowExecution
+from apps.execution.events import publish_execution_event
+from apps.execution.models import (
+    DeadLetterEvent,
+    DeadLetterSource,
+    DeadLetterStatus,
+    ExecutionStatus,
+    NodeExecution,
+    WorkflowExecution,
+)
 from apps.integrations.connectors import (
     execute_http_request_node,
     execute_send_email_node,
@@ -232,6 +240,12 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
         execution.started_at = start_time
         execution.error_message = ""
         execution.save(update_fields=["status", "started_at", "error_message", "updated_at"])
+        publish_execution_event(
+            organization_id=str(execution.organization_id),
+            execution_id=str(execution.id),
+            event_type="execution.started",
+            payload={"execution_id": str(execution.id), "status": ExecutionStatus.RUNNING},
+        )
 
         nodes_by_id = {str(n["id"]): n for n in definition.get("nodes", [])}
         edges = definition.get("edges", [])
@@ -308,6 +322,12 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                         "updated_at",
                     ]
                 )
+                publish_execution_event(
+                    organization_id=str(execution.organization_id),
+                    execution_id=str(execution.id),
+                    event_type="node.started",
+                    payload={"node_id": node_id, "node_type": node_type.value, "status": "running"},
+                )
 
                 # Pausa controlada para aprobación humana sin bloquear el worker Celery
                 if node_type == NodeType.APPROVAL:
@@ -344,6 +364,22 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                         resource_id=str(execution.id),
                         metadata={"node_id": node_id},
                     )
+                    publish_execution_event(
+                        organization_id=str(execution.organization_id),
+                        execution_id=str(execution.id),
+                        event_type="node.waiting_approval",
+                        payload={
+                            "node_id": node_id,
+                            "status": ExecutionStatus.WAITING_APPROVAL,
+                            "approval_id": str(approval_req.id),
+                        },
+                    )
+                    publish_execution_event(
+                        organization_id=str(execution.organization_id),
+                        execution_id=str(execution.id),
+                        event_type="execution.finished",
+                        payload={"status": ExecutionStatus.WAITING_APPROVAL},
+                    )
                     return execution
 
                 raw_output, branch = _execute_single_node(
@@ -366,6 +402,16 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                         "duration_ms",
                         "updated_at",
                     ]
+                )
+                publish_execution_event(
+                    organization_id=str(execution.organization_id),
+                    execution_id=str(execution.id),
+                    event_type="node.completed",
+                    payload={
+                        "node_id": node_id,
+                        "status": ExecutionStatus.COMPLETED,
+                        "duration_ms": node_exec.duration_ms,
+                    },
                 )
                 current_node_exec = None
 
@@ -406,11 +452,19 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                 resource_id=str(execution.id),
                 metadata={"duration_ms": execution.duration_ms},
             )
+            publish_execution_event(
+                organization_id=str(execution.organization_id),
+                execution_id=str(execution.id),
+                event_type="execution.finished",
+                payload={"status": str(final_status), "duration_ms": execution.duration_ms},
+            )
             return execution
         except Exception as exc:
             finished_at = timezone.now()
             safe_err = str(redact_value(str(exc)))
+            failed_node_id = ""
             if current_node_exec is not None:
+                failed_node_id = current_node_exec.node_id
                 current_node_exec.status = ExecutionStatus.FAILED
                 current_node_exec.error_message = safe_err
                 current_node_exec.finished_at = finished_at
@@ -427,6 +481,17 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                         "updated_at",
                     ]
                 )
+                publish_execution_event(
+                    organization_id=str(execution.organization_id),
+                    execution_id=str(execution.id),
+                    event_type="node.failed",
+                    payload={
+                        "node_id": failed_node_id,
+                        "status": ExecutionStatus.FAILED,
+                        "error": safe_err,
+                        "duration_ms": current_node_exec.duration_ms,
+                    },
+                )
             execution.status = ExecutionStatus.FAILED
             execution.error_message = safe_err
             execution.context_json = redact_value(context)
@@ -442,6 +507,19 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                     "updated_at",
                 ]
             )
+            DeadLetterEvent.objects.update_or_create(
+                organization=execution.organization,
+                execution=execution,
+                status=DeadLetterStatus.PENDING,
+                defaults={
+                    "source_type": DeadLetterSource.WORKFLOW_EXECUTION,
+                    "workflow": execution.workflow,
+                    "payload_json": redact_value(execution.trigger_payload or {}),
+                    "error_code": type(exc).__name__[:64],
+                    "error_message": safe_err[:2000],
+                    "attempt_count": execution.retry_count + 1,
+                },
+            )
             record_audit_event(
                 "execution.failed",
                 organization=execution.organization,
@@ -449,5 +527,11 @@ def run_workflow_execution(*, organization_id: str, execution_id: str) -> Workfl
                 resource_type="execution",
                 resource_id=str(execution.id),
                 metadata={"error": safe_err},
+            )
+            publish_execution_event(
+                organization_id=str(execution.organization_id),
+                execution_id=str(execution.id),
+                event_type="execution.finished",
+                payload={"status": ExecutionStatus.FAILED, "error": safe_err},
             )
             return execution

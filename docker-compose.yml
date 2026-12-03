@@ -88,6 +88,31 @@ services:
     networks:
       - backend_net
 
+  celery_beat:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backend/Dockerfile
+      target: dev
+    init: true
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      RUN_MIGRATIONS: "0"
+    command: ["celery", "-A", "config", "beat", "--loglevel=info"]
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - backend_net
+
   frontend:
     build:
       context: .

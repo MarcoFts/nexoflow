@@ -6,8 +6,10 @@ from django.utils.text import slugify
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record_audit_event
+from apps.core.logging import redact_value
 from apps.core.tenancy import tenant_transaction
-from apps.workflows.models import Workflow, WorkflowStatus, WorkflowVersion
+from apps.workflows.cron import compute_next_run, validate_cron_expression, validate_timezone
+from apps.workflows.models import Workflow, WorkflowSchedule, WorkflowStatus, WorkflowVersion
 from apps.workflows.validator import validate_workflow_definition
 
 
@@ -181,3 +183,113 @@ def archive_workflow(*, organization, workflow: Workflow, actor) -> Workflow:
         actor=actor,
         data={"status": WorkflowStatus.ARCHIVED},
     )
+
+
+def create_workflow_schedule(
+    *,
+    organization,
+    workflow: Workflow,
+    actor,
+    name: str,
+    cron_expression: str,
+    timezone_name: str = "UTC",
+    trigger_payload: dict[str, Any] | None = None,
+    is_active: bool = True,
+) -> WorkflowSchedule:
+    """Crea una programación cron validada dentro de contexto RLS."""
+    try:
+        normalized_cron = validate_cron_expression(cron_expression)
+        validate_timezone(timezone_name)
+        next_run = compute_next_run(normalized_cron, timezone_name)
+    except ValueError as exc:
+        raise ValidationError({"schedule": str(exc)}) from exc
+
+    with tenant_transaction(organization.id):
+        schedule = WorkflowSchedule.objects.create(
+            organization=organization,
+            workflow=workflow,
+            name=name.strip(),
+            cron_expression=normalized_cron,
+            timezone_name=timezone_name.strip() or "UTC",
+            trigger_payload=redact_value(trigger_payload or {}),
+            is_active=is_active,
+            next_run_at=next_run,
+            created_by=actor,
+        )
+        record_audit_event(
+            "workflow.schedule.created",
+            organization=organization,
+            actor=actor,
+            resource_type="workflow_schedule",
+            resource_id=str(schedule.id),
+            metadata={"workflow_id": str(workflow.id), "cron": normalized_cron},
+        )
+        return schedule
+
+
+def update_workflow_schedule(
+    *,
+    organization,
+    schedule: WorkflowSchedule,
+    actor,
+    data: dict[str, Any],
+) -> WorkflowSchedule:
+    """Actualiza una programación cron y recalcula su próxima ejecución."""
+    cron_expr = data.get("cron_expression", schedule.cron_expression)
+    tz_name = data.get("timezone_name", schedule.timezone_name)
+    try:
+        normalized_cron = validate_cron_expression(cron_expr)
+        validate_timezone(tz_name)
+        next_run = compute_next_run(normalized_cron, tz_name)
+    except ValueError as exc:
+        raise ValidationError({"schedule": str(exc)}) from exc
+
+    with tenant_transaction(organization.id):
+        if "name" in data:
+            schedule.name = data["name"].strip()
+        schedule.cron_expression = normalized_cron
+        schedule.timezone_name = tz_name.strip() or "UTC"
+        if "trigger_payload" in data:
+            schedule.trigger_payload = redact_value(data["trigger_payload"] or {})
+        if "is_active" in data:
+            schedule.is_active = bool(data["is_active"])
+        schedule.next_run_at = next_run
+        schedule.save(
+            update_fields=[
+                "name",
+                "cron_expression",
+                "timezone_name",
+                "trigger_payload",
+                "is_active",
+                "next_run_at",
+                "updated_at",
+            ]
+        )
+        record_audit_event(
+            "workflow.schedule.updated",
+            organization=organization,
+            actor=actor,
+            resource_type="workflow_schedule",
+            resource_id=str(schedule.id),
+            metadata={"is_active": schedule.is_active, "cron": normalized_cron},
+        )
+        return schedule
+
+
+def delete_workflow_schedule(
+    *,
+    organization,
+    schedule: WorkflowSchedule,
+    actor,
+) -> None:
+    """Elimina una programación cron registrando auditoría."""
+    with tenant_transaction(organization.id):
+        sid = str(schedule.id)
+        schedule.delete()
+        record_audit_event(
+            "workflow.schedule.deleted",
+            organization=organization,
+            actor=actor,
+            resource_type="workflow_schedule",
+            resource_id=sid,
+        )

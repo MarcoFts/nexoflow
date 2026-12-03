@@ -17,6 +17,15 @@ class ExecutionStatus(models.TextChoices):
     CANCELLED = "cancelled", "Cancelled"
 
 
+class ExecutionMode(models.TextChoices):
+    """Origen o modalidad de ejecución de un workflow."""
+
+    LIVE = "live", "Live"
+    REPLAY = "replay", "Replay"
+    SCHEDULE = "schedule", "Schedule"
+    DLQ_REPLAY = "dlq_replay", "DLQ Replay"
+
+
 class WorkflowExecution(OrganizationScopedModel):
     """Instancia de ejecución de una versión inmutable de workflow."""
 
@@ -57,6 +66,20 @@ class WorkflowExecution(OrganizationScopedModel):
     celery_task_id = models.CharField(max_length=128, blank=True)
     max_retries = models.PositiveSmallIntegerField(default=3)
     retry_count = models.PositiveSmallIntegerField(default=0)
+    execution_mode = models.CharField(
+        max_length=24,
+        choices=ExecutionMode.choices,
+        default=ExecutionMode.LIVE,
+        db_index=True,
+    )
+    parent_execution = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="child_executions",
+    )
+    resumed_from_node_id = models.CharField(max_length=120, blank=True, default="")
 
     class Meta:
         ordering = ["-created_at"]
@@ -126,3 +149,81 @@ class NodeExecution(OrganizationScopedModel):
                 name="idx_node_exec_org_exec",
             )
         ]
+
+
+class DeadLetterSource(models.TextChoices):
+    """Origen de un evento capturado en la Dead-Letter Queue."""
+
+    WORKFLOW_EXECUTION = "workflow_execution", "Workflow Execution"
+    WEBHOOK_INBOUND = "webhook_inbound", "Webhook Inbound"
+    SCHEDULE = "schedule", "Schedule"
+
+
+class DeadLetterStatus(models.TextChoices):
+    """Estado de resolución de un evento en la Dead-Letter Queue."""
+
+    PENDING = "pending", "Pendiente"
+    REPLAYED = "replayed", "Re-inyectado"
+    DISCARDED = "discarded", "Descartado"
+
+
+class DeadLetterEvent(OrganizationScopedModel):
+    """Registro de fallos recuperables para inspección y re-inyección segura."""
+
+    source_type = models.CharField(
+        max_length=32,
+        choices=DeadLetterSource.choices,
+        default=DeadLetterSource.WORKFLOW_EXECUTION,
+        db_index=True,
+    )
+    workflow = models.ForeignKey(
+        "workflows.Workflow",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="dead_letter_events",
+    )
+    execution = models.ForeignKey(
+        WorkflowExecution,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="dead_letter_events",
+    )
+    replayed_execution = models.ForeignKey(
+        WorkflowExecution,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="dlq_replayed_from",
+    )
+    payload_json = models.JSONField(default=dict, blank=True)
+    error_code = models.CharField(max_length=64, blank=True, default="")
+    error_message = models.TextField(blank=True, default="")
+    attempt_count = models.PositiveSmallIntegerField(default=1)
+    status = models.CharField(
+        max_length=20,
+        choices=DeadLetterStatus.choices,
+        default=DeadLetterStatus.PENDING,
+        db_index=True,
+    )
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="resolved_dead_letters",
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["organization", "status", "-created_at"],
+                name="idx_dlq_org_status_created",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"DLQ {self.source_type} [{self.status}]"

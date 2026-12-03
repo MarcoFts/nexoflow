@@ -100,3 +100,45 @@ class WorkflowVersion(OrganizationScopedModel):
         if not self._state.adding:
             raise ValueError("WorkflowVersion es inmutable; crea una nueva versión en su lugar.")
         return super().save(*args, **kwargs)
+
+
+class WorkflowSchedule(OrganizationScopedModel):
+    """Programación cron multi-tenant para disparo automático de workflows activos."""
+
+    workflow = models.ForeignKey(
+        Workflow,
+        on_delete=models.CASCADE,
+        related_name="schedules",
+        db_index=True,
+    )
+    name = models.CharField(max_length=120)
+    cron_expression = models.CharField(max_length=100)
+    timezone_name = models.CharField(max_length=64, default="UTC")
+    trigger_payload = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    next_run_at = models.DateTimeField(db_index=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_execution_id = models.UUIDField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_workflow_schedules",
+    )
+
+    class Meta:
+        ordering = ["next_run_at", "-created_at"]
+        indexes = [
+            models.Index(
+                fields=["is_active", "next_run_at"],
+                name="idx_wfsched_active_next",
+            ),
+            models.Index(
+                fields=["organization", "workflow", "-created_at"],
+                name="idx_wfsched_org_wf_created",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} [{self.cron_expression}]"
