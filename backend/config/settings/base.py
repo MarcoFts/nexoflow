@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.analytics",
     "apps.workflows",
     "apps.execution",
+    "apps.integrations",
 ]
 
 AUTH_USER_MODEL = "identity.User"
@@ -150,6 +151,7 @@ REST_FRAMEWORK = {
         "auth_login": "10/min",
         "auth_register": "5/min",
         "auth_password_reset": "5/min",  # nosec B105
+        "webhook_ingest": "60/min",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 25,
@@ -175,8 +177,9 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
-# Versión de aplicación expuesta en healthcheck
+# Versión de aplicación expuesta en healthcheck y remitente de correo por defecto
 NEXOFLOW_VERSION = os.environ.get("NEXOFLOW_VERSION", "0.1.0-phase1")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@nexoflow.local")
 
 # Logging estructurado en JSON con identificador de correlación y redacción de secretos
 LOGGING = {
