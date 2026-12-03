@@ -81,6 +81,8 @@ class AiProcessingConfig(StrictNodeConfig):
     task: Literal["classify", "extract", "summarize", "transform"] = "extract"
     prompt_template_key: str = Field(default="default_extract", min_length=1)
     output_schema_name: str = Field(default="StructuredOutput", min_length=1)
+    provider_id: str | None = None
+    input_path: str = "trigger.text"
 
 
 class SendEmailConfig(StrictNodeConfig):
