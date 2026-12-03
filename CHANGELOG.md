@@ -2,6 +2,15 @@
 
 Todos los cambios relevantes de NexoFlow se documentan en este archivo siguiendo el formato *Keep a Changelog*.
 
+## [No publicado] — Rediseño Carbon & Signal Ember y Fix Vite/Docker
+
+### Corregido
+- Configuración de `vite.config.ts` con `watch.usePolling` para entornos Docker sobre Windows, evitando cachés antiguas y añadiendo ruta comodín en `App.tsx`.
+
+### Cambiado
+- Rediseño integral del sistema visual de `frontend/dashboard/` a **Carbon & Signal Ember** (`#0B0B0D`, `#F97316`, `Space Grotesk` + `IBM Plex Sans` + `JetBrains Mono`), emblema propio `BrandMark`, navegación agrupada con Command Palette (`Ctrl+K`) y layout asimétrico `AuthSplitLayout` en `/login`, `/register` y `/forgot-password`.
+- Documentación del sistema de diseño en [design-system.md](docs/development/design-system.md).
+
 ## [1.0.0] — Fase 10: Hardening, Observabilidad, Pruebas E2E y Release de Producción
 
 ### Añadido
