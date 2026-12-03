@@ -96,6 +96,30 @@ export function SystemStatusPage() {
             </div>
             <p className="mt-3 text-xs text-zinc-400">Broker Celery y caché operativos</p>
           </article>
+
+          {data.observability && (
+            <article className="sm:col-span-3 rounded-xl border border-white/[0.08] bg-[#121215]/60 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-medium text-zinc-200">
+                    Observabilidad &amp; Métricas Prometheus
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    Endpoint:{" "}
+                    <span className="font-mono">{data.observability.metrics_endpoint}</span>
+                  </p>
+                </div>
+                <StatusBadge
+                  status={data.observability.otel_enabled ? "ok" : "degraded"}
+                  label={
+                    data.observability.otel_enabled
+                      ? "W3C traceparent activo"
+                      : "Trazas desactivadas"
+                  }
+                />
+              </div>
+            </article>
+          )}
         </div>
       )}
     </section>

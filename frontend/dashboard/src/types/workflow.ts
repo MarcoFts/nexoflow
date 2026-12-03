@@ -59,6 +59,7 @@ export interface WorkflowSummary {
   current_version_number: number;
   shadow_version_id?: string | null;
   shadow_sample_rate?: number;
+  require_passing_tests_to_activate?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -121,4 +122,55 @@ export interface WorkflowShadowReport {
     shadow_avg_duration_ms: number;
   };
   pairs: WorkflowShadowPair[];
+}
+
+export interface WorkflowAssertionItem {
+  path: string;
+  operator: "eq" | "neq" | "contains" | "gt" | "gte" | "lt" | "lte" | "exists" | "not_exists";
+  expected?: unknown;
+}
+
+export interface WorkflowTestCaseRecord {
+  id: string;
+  workflow_id: string;
+  name: string;
+  description: string;
+  trigger_payload_json: Record<string, unknown>;
+  node_mocks_json: Record<string, unknown>;
+  assertions_json: WorkflowAssertionItem[];
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkflowAssertionResult extends WorkflowAssertionItem {
+  actual: unknown;
+  passed: boolean;
+  message: string;
+}
+
+export interface WorkflowTestRunRecord {
+  id: string;
+  workflow_id: string;
+  workflow_version_id: string;
+  version_number: number;
+  test_case_id: string | null;
+  test_case_name: string | null;
+  passed: boolean;
+  duration_ms: number;
+  final_status: string;
+  assertions_results_json: WorkflowAssertionResult[];
+  node_outputs_json: Record<string, unknown>;
+  error_message: string;
+  created_at: string;
+}
+
+export interface WorkflowTestSuiteSummary {
+  workflow_version_id: string;
+  version_number: number;
+  all_passed: boolean;
+  total: number;
+  passed_count: number;
+  failed_count: number;
+  runs: WorkflowTestRunRecord[];
 }

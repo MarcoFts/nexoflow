@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
+  FlaskConical,
   GitCompare,
   Play,
   Plus,
@@ -34,6 +35,7 @@ import { Input } from "@/components/Input";
 import { StatusBadge } from "@/components/StatusBadge";
 import { NodeInspectorPanel } from "@/features/workflows/NodeInspectorPanel";
 import { WorkflowNodeCard, type WorkflowFlowNode } from "@/features/workflows/WorkflowNodeCard";
+import { WorkflowTestPanel } from "@/features/workflows/WorkflowTestPanel";
 import { useExecutionStream } from "@/hooks/useExecutionStream";
 import { ApiError } from "@/lib/apiClient";
 import { executeWorkflow } from "@/services/executionService";
@@ -148,6 +150,7 @@ function FlowBuilderCanvas({
   const [schedCron, setSchedCron] = useState("*/15 * * * *");
   const [schedTz, setSchedTz] = useState("America/Santiago");
   const [shadowPanelOpen, setShadowPanelOpen] = useState(false);
+  const [testsPanelOpen, setTestsPanelOpen] = useState(false);
   const [shadowVerId, setShadowVerId] = useState<string>(workflow.shadow_version_id ?? "");
   const [shadowRate, setShadowRate] = useState<string>(String(workflow.shadow_sample_rate ?? 0));
   const [actionError, setActionError] = useState<string | null>(null);
@@ -424,6 +427,10 @@ function FlowBuilderCanvas({
             <GitCompare className="h-4 w-4" />
             Shadow Mode
           </Button>
+          <Button variant="secondary" onClick={() => setTestsPanelOpen((open) => !open)}>
+            <FlaskConical className="h-4 w-4" />
+            Tests
+          </Button>
           <Button
             variant="secondary"
             onClick={() => executeMutation.mutate()}
@@ -452,6 +459,14 @@ function FlowBuilderCanvas({
             Ver en Execution Center
           </Link>
         </div>
+      )}
+
+      {testsPanelOpen && (
+        <WorkflowTestPanel
+          orgId={orgId}
+          workflow={workflow}
+          onClose={() => setTestsPanelOpen(false)}
+        />
       )}
 
       {schedulePanelOpen && (
