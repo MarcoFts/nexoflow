@@ -161,3 +161,24 @@ class WebhookDeliveryLog(OrganizationScopedModel):
 
     def __str__(self) -> str:
         return f"{self.direction}:{self.delivery_id} ({self.status_code})"
+
+
+class OrganizationEgressRule(OrganizationScopedModel):
+    """Regla allowlist de dominio/puerto para el Egress Firewall opt-in de la organización."""
+
+    domain_pattern = models.CharField(max_length=255)
+    allowed_ports = models.JSONField(default=list)
+    description = models.CharField(max_length=255, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ["domain_pattern"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "domain_pattern"],
+                name="uq_egress_rule_org_domain",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.domain_pattern} ({self.organization_id})"

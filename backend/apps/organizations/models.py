@@ -66,3 +66,72 @@ class Membership(OrganizationScopedModel):
 
     def __str__(self) -> str:
         return f"{self.user_id} @ {self.organization_id} [{self.role}]"
+
+
+class KeyEnvelopeStatus(models.TextChoices):
+    """Estados del ciclo de vida de una DEK por organización."""
+
+    ACTIVE = "active", "Activa"
+    ROTATED = "rotated", "Rotada"
+    REVOKED = "revoked", "Revocada (Crypto-Shredded)"
+
+
+class OrganizationKeyEnvelope(OrganizationScopedModel):
+    """DEK de 256 bits por organización envuelta con el KeyProvider activo (BYOK/KMS)."""
+
+    key_version = models.PositiveIntegerField(default=1)
+    kms_provider = models.CharField(max_length=32, default="env")
+    kek_key_id = models.CharField(max_length=128)
+    wrapped_dek_json = models.JSONField(default=dict)
+    status = models.CharField(
+        max_length=16,
+        choices=KeyEnvelopeStatus.choices,
+        default=KeyEnvelopeStatus.ACTIVE,
+        db_index=True,
+    )
+    rotated_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-key_version"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "key_version"],
+                name="uq_org_key_envelope_version",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"DEK v{self.key_version} @ {self.organization_id} [{self.status}]"
+
+
+class OrganizationAPIKey(OrganizationScopedModel):
+    """API Key máquina-a-máquina con hash SHA-256 y scopes granulares."""
+
+    name = models.CharField(max_length=120)
+    key_prefix = models.CharField(max_length=24, db_index=True)
+    key_hash = models.CharField(max_length=64, unique=True)
+    scopes = models.JSONField(default=list)
+    allowed_workflow_ids = models.JSONField(default=list, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_api_keys",
+    )
+    expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["organization", "revoked_at"],
+                name="idx_apikey_org_revoked",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.key_prefix}...)"

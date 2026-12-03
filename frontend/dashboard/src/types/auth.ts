@@ -15,9 +15,12 @@ export interface UserOrganizationSummary {
 }
 
 export interface LoginResponse {
-  access_token: string;
-  session_id: string;
-  user: UserProfile;
+  mfa_required?: boolean;
+  mfa_challenge_token?: string;
+  methods?: string[];
+  access_token?: string;
+  session_id?: string;
+  user?: UserProfile;
 }
 
 export interface MeResponse {

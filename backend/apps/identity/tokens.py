@@ -8,22 +8,53 @@ from django.conf import settings
 from django.utils import timezone
 
 ACCESS_TOKEN_TTL = timedelta(minutes=15)
+MFA_CHALLENGE_TTL = timedelta(minutes=5)
 REFRESH_TOKEN_TTL = timedelta(days=7)
 SESSION_ABSOLUTE_TTL = timedelta(days=30)
 REFRESH_COOKIE_NAME = "nexoflow_refresh"
 REFRESH_COOKIE_PATH = "/api/v1/auth/"
 
 
-def issue_access_token(*, user_id: str, session_id: str) -> str:
-    """Emite un JWT de acceso de corta duración (15 minutos)."""
+def issue_access_token(
+    *,
+    user_id: str,
+    session_id: str,
+    amr: list[str] | None = None,
+    mfa_verified_at: int | None = None,
+) -> str:
+    """Emite un JWT de acceso de corta duración (15 minutos) con claims opcionales de MFA."""
     now = timezone.now()
-    payload = {
+    payload: dict = {
         "sub": str(user_id),
         "sid": str(session_id),
         "type": "access",
         "jti": str(uuid.uuid4()),
         "iat": int(now.timestamp()),
         "exp": int((now + ACCESS_TOKEN_TTL).timestamp()),
+    }
+    if amr:
+        payload["amr"] = amr
+    if mfa_verified_at is not None:
+        payload["mfa_verified_at"] = int(mfa_verified_at)
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")
+
+
+def issue_mfa_challenge_token(
+    *,
+    user_id: str,
+    user_agent: str = "",
+    ip_hash: str = "",
+) -> str:
+    """Emite un token temporal (5 min) para completar el segundo factor MFA en login."""
+    now = timezone.now()
+    payload = {
+        "sub": str(user_id),
+        "type": "mfa_challenge",
+        "ua": user_agent[:255],
+        "iph": ip_hash,
+        "jti": str(uuid.uuid4()),
+        "iat": int(now.timestamp()),
+        "exp": int((now + MFA_CHALLENGE_TTL).timestamp()),
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")
 

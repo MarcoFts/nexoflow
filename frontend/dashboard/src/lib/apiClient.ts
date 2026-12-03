@@ -95,11 +95,13 @@ export function getCsrfCookie(): string | null {
  */
 export class ApiError extends Error {
   readonly status: number;
+  readonly payload?: unknown;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, payload?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.payload = payload;
   }
 }
 
@@ -159,7 +161,11 @@ async function rawApiRequest<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // Cuerpo no JSON; se usará el mensaje HTTP por defecto
     }
-    throw new ApiError(extractErrorMessage(parsedBody, response.status), response.status);
+    throw new ApiError(
+      extractErrorMessage(parsedBody, response.status),
+      response.status,
+      parsedBody,
+    );
   }
 
   if (response.status === 204) {

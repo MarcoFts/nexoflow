@@ -5,6 +5,10 @@ from django.db import connection
 
 TENANT_RLS_TABLES: tuple[str, ...] = (
     "audit_auditlog",
+    "audit_siemexportconfig",
+    "identity_ssoproviderconfig",
+    "organizations_organizationkeyenvelope",
+    "organizations_organizationapikey",
     "workflows_workflow",
     "workflows_workflowversion",
     "workflows_workflowschedule",
@@ -14,6 +18,7 @@ TENANT_RLS_TABLES: tuple[str, ...] = (
     "integrations_integration",
     "integrations_webhookendpoint",
     "integrations_webhookdeliverylog",
+    "integrations_organizationegressrule",
     "intelligence_aiproviderconfig",
     "intelligence_prompttemplate",
     "intelligence_aiusagelog",

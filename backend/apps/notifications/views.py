@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.tenancy import tenant_transaction
+from apps.identity.step_up import require_step_up
 from apps.notifications.models import ApprovalRequest, Notification
 from apps.notifications.serializers import (
     ApprovalDecisionSerializer,
@@ -112,6 +113,9 @@ class ApprovalDecideView(APIView):
         if approval is None:
             raise NotFound("Solicitud de aprobación no encontrada en esta organización.")
 
+        if approval.require_step_up:
+            require_step_up(request, reason="approval_decision", force=True)
+
         serializer = ApprovalDecisionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -151,6 +155,9 @@ class ApprovalSignedLinkCreateView(APIView):
         )
         if approval is None:
             raise NotFound("Solicitud de aprobación no encontrada en esta organización.")
+
+        if approval.require_step_up:
+            require_step_up(request, reason="approval_decision", force=True)
 
         serializer = SignedApprovalCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

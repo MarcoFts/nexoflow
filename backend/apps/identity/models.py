@@ -7,7 +7,8 @@ from django.contrib.auth.models import PermissionsMixin
 from django.db import models
 from django.utils import timezone
 
-from apps.core.models import TimestampedModel
+from apps.core.models import OrganizationScopedModel, TimestampedModel
+from apps.organizations.rbac import OrganizationRole
 
 
 class UserManager(BaseUserManager):
@@ -96,6 +97,7 @@ class UserSession(TimestampedModel):
     last_seen_at = models.DateTimeField(auto_now_add=True)
     revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
     revocation_reason = models.CharField(max_length=120, blank=True)
+    mfa_verified_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -153,3 +155,92 @@ class PasswordResetToken(TimestampedModel):
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField(db_index=True)
     used_at = models.DateTimeField(null=True, blank=True)
+
+
+class MFADeviceType(models.TextChoices):
+    """Tipos de factores MFA nativos soportados en NexoFlow."""
+
+    TOTP = "totp", "Aplicación TOTP"
+    WEBAUTHN = "webauthn", "Passkey / WebAuthn"
+
+
+class UserMFADevice(TimestampedModel):
+    """Dispositivo MFA registrado por un usuario (TOTP cifrado o Passkey WebAuthn)."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="mfa_devices",
+        db_index=True,
+    )
+    name = models.CharField(max_length=120)
+    device_type = models.CharField(
+        max_length=16,
+        choices=MFADeviceType.choices,
+        db_index=True,
+    )
+    encrypted_secret = models.JSONField(default=dict, blank=True)
+    credential_id = models.CharField(max_length=255, blank=True, db_index=True)
+    public_key_pem = models.TextField(blank=True)
+    sign_count = models.PositiveIntegerField(default=0)
+    is_verified = models.BooleanField(default=False, db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "is_verified"], name="idx_mfa_user_verified"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id} [{self.device_type}: {self.name}]"
+
+
+class MFARecoveryCode(TimestampedModel):
+    """Código de respaldo de un solo uso para recuperación de MFA (hash SHA-256)."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="mfa_recovery_codes",
+        db_index=True,
+    )
+    code_hash = models.CharField(max_length=64, db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+
+class SSOProviderConfig(OrganizationScopedModel):
+    """Configuración de proveedor SSO OIDC empresarial por organización."""
+
+    name = models.CharField(max_length=120)
+    issuer_url = models.URLField(max_length=500)
+    authorization_endpoint = models.URLField(max_length=500, blank=True)
+    token_endpoint = models.URLField(max_length=500, blank=True)
+    jwks_uri = models.URLField(max_length=500, blank=True)
+    client_id = models.CharField(max_length=200)
+    encrypted_client_secret = models.JSONField(default=dict, blank=True)
+    allowed_domains = models.JSONField(default=list, blank=True)
+    group_role_mapping_json = models.JSONField(default=dict, blank=True)
+    default_role = models.CharField(
+        max_length=24,
+        choices=OrganizationRole.choices,
+        default=OrganizationRole.VIEWER,
+    )
+    jit_provisioning = models.BooleanField(default=True)
+    enforce_sso = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "name"],
+                name="uq_sso_provider_org_name",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.organization_id})"
