@@ -199,3 +199,43 @@ class AIRoutingPolicyCreateSerializer(serializers.Serializer):
     enable_cache = serializers.BooleanField(default=True)
     cache_ttl_seconds = serializers.IntegerField(default=3600, min_value=30, max_value=86400)
     is_default = serializers.BooleanField(default=True)
+
+
+class CopilotGenerateWorkflowSerializer(serializers.Serializer):
+    """Valida la solicitud de generación Prompt-to-DAG con AI Flow Copilot."""
+
+    prompt = serializers.CharField(min_length=8, max_length=2000)
+    provider_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    pii_protection_mode = serializers.ChoiceField(
+        choices=PIIProtectionMode.choices,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+
+
+class CopilotDiagnoseSerializer(serializers.Serializer):
+    """Valida la solicitud de diagnóstico AI Debugger para ejecución o DLQ."""
+
+    execution_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    dlq_event_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    provider_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    pii_protection_mode = serializers.ChoiceField(
+        choices=[
+            (PIIProtectionMode.VAULT_REVERSIBLE, "PII Vault Reversible"),
+            (PIIProtectionMode.MASK_IRREVERSIBLE, "Enmascaramiento Irreversible"),
+        ],
+        required=False,
+        allow_null=True,
+        default=None,
+    )
+
+    def validate(self, attrs):
+        """Exige exactamente un identificador objetivo (execution_id o dlq_event_id)."""
+        has_exec = attrs.get("execution_id") is not None
+        has_dlq = attrs.get("dlq_event_id") is not None
+        if has_exec == has_dlq:
+            raise serializers.ValidationError(
+                "Debes indicar exactamente 'execution_id' o 'dlq_event_id'."
+            )
+        return attrs

@@ -52,12 +52,55 @@ class StructuredOutput(StrictAIOutput):
     confidence: float = Field(default=0.85, ge=0.0, le=1.0)
 
 
+class CopilotSuggestedTestCase(StrictAIOutput):
+    """Caso de prueba sandbox sugerido por AI Flow Copilot."""
+
+    name: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=400)
+    input_payload: dict[str, Any] = Field(default_factory=dict)
+    mock_responses: dict[str, Any] = Field(default_factory=dict)
+    assertions: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class WorkflowCopilotOutput(StrictAIOutput):
+    """Salida estructurada para generación Prompt-to-DAG validada."""
+
+    name: str = Field(min_length=2, max_length=160)
+    description: str = Field(default="", max_length=500)
+    rationale: str = Field(min_length=5, max_length=1200)
+    definition: dict[str, Any]
+    suggested_test_cases: list[CopilotSuggestedTestCase] = Field(default_factory=list, max_length=5)
+
+
+class ExecutionDiagnosisOutput(StrictAIOutput):
+    """Salida estructurada para diagnóstico AI Debugger de ejecuciones y DLQ."""
+
+    root_cause: str = Field(min_length=3, max_length=300)
+    category: Literal[
+        "ssrf_egress",
+        "http_upstream",
+        "validation_data",
+        "ai_guardrail",
+        "timeout",
+        "approval_rejected",
+        "unknown",
+    ] = "unknown"
+    severity: Literal["low", "medium", "high", "critical"] = "medium"
+    explanation: str = Field(min_length=5, max_length=1500)
+    recommended_actions: list[str] = Field(default_factory=list, max_length=8)
+    suggested_override_context: dict[str, Any] = Field(default_factory=dict)
+    suggested_replay_node_id: str | None = Field(default=None, max_length=120)
+    confidence: float = Field(default=0.8, ge=0.0, le=1.0)
+
+
 OUTPUT_SCHEMA_REGISTRY: dict[str, type[StrictAIOutput]] = {
     "ClassificationOutput": ClassificationOutput,
     "ExtractionOutput": ExtractionOutput,
     "SummaryOutput": SummaryOutput,
     "TransformOutput": TransformOutput,
     "StructuredOutput": StructuredOutput,
+    "WorkflowCopilotOutput": WorkflowCopilotOutput,
+    "ExecutionDiagnosisOutput": ExecutionDiagnosisOutput,
 }
 
 
